@@ -11,7 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10+-blue.svg" />
   <img src="https://img.shields.io/badge/FastAPI-0.115-green.svg" />
-  <img src="https://img.shields.io/badge/DeepSeek-V3-purple.svg" />
+  <img src="https://img.shields.io/badge/DeepSeek-V4-purple.svg" />
   <img src="https://img.shields.io/badge/ECharts-5.5-red.svg" />
   <img src="https://img.shields.io/badge/License-MIT-yellow.svg" />
 </p>
