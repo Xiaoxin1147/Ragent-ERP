@@ -18,10 +18,11 @@
 
 ### 销售相关
 
-**问：本月销售情况 / 销售订单**
-→ 查 `s_sale`（销售主表）+ `s_saledetail`（销售明细）
-- 关键字段: billid(单据ID), billdate(单据日期), traderid(往来单位ID), amount(金额), billstate(单据状态)
-- 明细表: goodsid(货品ID), quantity(数量), price(单价), amount(金额)
+**问：本月销售情况 / 销售数据**
+→ 查 `s_sale`（销售主表）或 `s_deputesale`（委托销售主表）
+- 两个表都存储销售数据，优先用 s_sale，若无数据再试 s_deputesale
+- 关键字段: billid, billdate, traderid(客户), amount(金额), billstate
+- 明细表: s_saledetail / s_deputesaledetail (goods, quantity, price)
 
 **问：委托销售**
 → 查 `s_deputesale`（委托销售主表）+ `s_deputesaledetail`
