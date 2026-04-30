@@ -420,31 +420,70 @@ function parseTable(text) {
 function showChart(data) {
     _chartData = data;
     openModal('chart-modal');
-    setTimeout(renderChart, 200);
+    // Delay to ensure modal is visible and container has size
+    setTimeout(() => {
+        renderChart();
+    }, 300);
 }
 
 function renderChart() {
     if (!_chartData || !els.chartContainer) return;
     const { headers, rows } = _chartData;
+    if (!rows || rows.length === 0) return;
+
     const type = els.chartTypeSelect.value;
+    const xCol = headers[0];
+    const yCol = headers[1] || headers[0];
+
+    // Debug: log what we're charting
+    console.log('Chart data:', { headers, rowCount: rows.length, xCol, yCol, firstRow: rows[0], lastRow: rows[rows.length-1] });
+
+    const xData = rows.map(r => String(r[xCol] ?? ''));
+    const yData = rows.map(r => {
+        const v = r[yCol];
+        return typeof v === 'number' ? v : parseFloat(v) || 0;
+    });
+
+    // Dispose previous instance
+    const existing = echarts.getInstanceByDom(els.chartContainer);
+    if (existing) existing.dispose();
+
     const chart = echarts.init(els.chartContainer);
-    chart.resize();
-
-    const xCol = headers[0], yCol = headers[1] || headers[0];
-    const xData = rows.map(r => r[xCol]), yData = rows.map(r => r[yCol]);
-
+    
     const option = {
         tooltip: { trigger: type === 'pie' ? 'item' : 'axis' },
-        xAxis: type === 'pie' ? undefined : { type: 'category', data: xData, axisLabel: { rotate: xData.length > 6 ? 45 : 0 } },
+        grid: { left: '3%', right: '4%', bottom: '15%', containLabel: true },
+        xAxis: type === 'pie' ? undefined : {
+            type: 'category', data: xData,
+            axisLabel: { rotate: xData.length > 6 ? 45 : 0, interval: 0, fontSize: 11 }
+        },
         yAxis: type === 'pie' ? undefined : { type: 'value' },
         series: [{
-            type, data: type === 'pie' ? rows.map(r => ({ name: r[xCol], value: r[yCol] })) : yData,
-            label: type === 'pie' ? { formatter: '{b}: {c}' } : { show: true, position: 'top' },
+            type,
+            data: type === 'pie'
+                ? rows.map(r => ({ name: String(r[xCol] ?? ''), value: parseFloat(r[yCol]) || 0 }))
+                : yData,
+            label: { show: true, position: 'top', fontSize: 10 },
+            itemStyle: { borderRadius: type === 'bar' ? [4, 4, 0, 0] : 0 },
         }],
+        color: ['#6366f1', '#06b6d4', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'],
     };
     chart.setOption(option);
-    window.addEventListener('resize', () => chart.resize());
+
+    // Handle resize
+    const resizeHandler = () => chart.resize();
+    window.addEventListener('resize', resizeHandler);
+    // Cleanup old handler when modal closes
+    els.chartModal._resizeHandler = resizeHandler;
 }
+
+// Fix: clean up on modal close
+els.closeChartModal.addEventListener('click', () => {
+    if (els.chartModal._resizeHandler) {
+        window.removeEventListener('resize', els.chartModal._resizeHandler);
+    }
+    closeModal('chart-modal');
+});
 
 // ============================================================
 // Sources
