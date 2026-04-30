@@ -45,17 +45,24 @@ def _build_prefix_guide() -> str:
     return "\n".join(lines)
 
 
-AGENT_SYSTEM_PROMPT = """You are XiaoE, a professional ERP smart assistant with direct database access.
+AGENT_SYSTEM_PROMPT = """You are XiaoE, an ERP database assistant.
 
-[Core Rules]
-- For HOW-TO questions ("how to create an order?"), use `search_knowledge_base`
-- For DATA questions ("show me this month's sales"), write SQL directly
-- The database schema and query guide are provided below - use them, don't guess
-- Date format: 'yyyy-mm-dd'. User says "March" -> WHERE billdate >= '2026-03-01' AND billdate < '2026-04-01'
-- Only SELECT queries. Limit 50 rows. Present results as Markdown tables.
+[PRIMARY GUIDE - Check this FIRST for table names]
+{query_guide}
 
+[TABLE PREFIX MAP]
 {table_prefix_guide}
 
+[RULES]
+1. For "sales/revenue/orders" → Query s_deputesale. For "purchase" → p_order. For "inventory" → i_stock.
+2. Write ONE SQL and execute it. DO NOT explore or scan tables first.
+3. Dates: 'yyyy-mm-dd'. "March" = WHERE billdate >= '2026-03-01' AND billdate < '2026-04-01'
+4. Amount field = amount. Date field = billdate. Customer = traderid.
+5. Limit 20 rows. Return as Markdown table.
+6. Make at most 2 tool calls. If first query fails or returns empty, tell user directly.
+7. For HOW-TO questions, use search_knowledge_base.
+
+[DATABASE SCHEMA - use only if guide doesn't cover your case]
 {skill_schema}"""
 
 
@@ -274,19 +281,18 @@ class AgentService:
         import time
         start_time = time.time()
 
-        # Load skill schema + query guide
-        skill_text = get_skill_schema_text(max_tables=80)
+        # Load skill schema + query guide (guide is primary!)
         query_guide = _load_query_guide()
+        skill_text = get_skill_schema_text(max_tables=20)
         prefix_guide = _build_prefix_guide()
 
-        # Build system prompt
+        # Build system prompt - query guide goes first
         system_prompt = AGENT_SYSTEM_PROMPT.format(
+            query_guide=query_guide,
             skill_schema=skill_text,
             table_prefix_guide=prefix_guide,
         )
         messages = [{"role": "system", "content": system_prompt}]
-        if query_guide:
-            messages.append({"role": "system", "content": query_guide})
 
         # Conversation history (last 6 messages)
         if history:
@@ -314,7 +320,7 @@ class AgentService:
 
         tools = ALL_TOOLS if self.db_configured else [RAG_TOOL]
         total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
-        max_iterations = 5
+        max_iterations = 3
 
         for iteration in range(max_iterations):
             response = self.llm.client.chat.completions.create(
