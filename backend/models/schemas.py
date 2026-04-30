@@ -80,3 +80,32 @@ class HealthResponse(BaseModel):
     llm_model: str = Field(...)
     vector_store_size: int = Field(0)
     uptime_seconds: float = Field(0.0)
+
+
+# ============================================================
+# Agent & 数据库相关
+# ============================================================
+
+class DBConfigRequest(BaseModel):
+    """数据库配置请求"""
+    db_type: str = Field("sqlite", description="数据库类型: sqlite/mysql/postgresql/sqlserver/oracle")
+    host: str = Field("localhost", description="主机地址")
+    port: int = Field(3306, description="端口")
+    database: str = Field("", description="数据库名")
+    username: str = Field("", description="用户名")
+    password: str = Field("", description="密码")
+    sqlite_path: str = Field("", description="SQLite 文件路径（仅 sqlite 类型）")
+
+
+class DBStatusResponse(BaseModel):
+    """数据库状态响应"""
+    connected: bool
+    db_type: str
+    tables: list[str] = []
+    table_count: int = 0
+
+
+class AgentChatRequest(ChatRequest):
+    """Agent 聊天请求（继承 ChatRequest，增加 agent 模式标志）"""
+    use_agent: bool = Field(True, description="是否启用 Agent 工具调用模式")
+    db_config: Optional[DBConfigRequest] = Field(None, description="数据库配置（前端传入）")

@@ -19,6 +19,8 @@ from backend.models.schemas import (
     HealthResponse,
     ERPModule,
     SourceDocument,
+    DBConfigRequest,
+    DBStatusResponse,
 )
 from backend.services.rag_service import RAGService
 from backend.services.erp_service import erp_service
@@ -244,3 +246,103 @@ async def list_modules():
             for m in ERPModule
         ]
     }
+
+
+# ============================
+# 数据库配置
+# ============================
+
+@router.post("/database/connect")
+async def database_connect(config: DBConfigRequest):
+    """配置并测试数据库连接"""
+    from backend.services.database_service import init_db_service
+    try:
+        db = init_db_service(config.model_dump())
+        tables = db.get_tables()
+        return DBStatusResponse(
+            connected=True,
+            db_type=config.db_type,
+            tables=tables,
+            table_count=len(tables),
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"数据库连接失败: {str(e)}")
+
+
+@router.get("/database/status", response_model=DBStatusResponse)
+async def database_status():
+    """获取数据库连接状态"""
+    from backend.services.database_service import get_db_service
+    try:
+        db = get_db_service()
+        if not db.is_connected():
+            db.connect()
+        tables = db.get_tables()
+        return DBStatusResponse(
+            connected=True,
+            db_type=db.db_type,
+            tables=tables,
+            table_count=len(tables),
+        )
+    except Exception:
+        return DBStatusResponse(connected=False, db_type="")
+
+
+@router.delete("/database/disconnect")
+async def database_disconnect():
+    """断开数据库连接"""
+    from backend.services.database_service import _db_instance
+    global _db_instance
+    if _db_instance:
+        _db_instance.close()
+        _db_instance = None
+    return {"status": "disconnected"}
+
+
+# ============================
+# Agent 智能问答（含工具调用）
+# ============================
+
+from backend.models.schemas import AgentChatRequest
+
+@router.post("/agent/chat", response_model=ChatResponse)
+async def agent_chat(request: AgentChatRequest):
+    """Agent 智能问答 — 支持数据库查询、知识库搜索等工具调用"""
+    from backend.services.agent_service import AgentService
+    from backend.services.database_service import init_db_service as _init_db, _db_instance
+
+    # 如果前端传了数据库配置，先连接
+    db_ready = False
+    if request.db_config:
+        try:
+            _init_db(request.db_config.model_dump())
+            db_ready = True
+        except Exception as e:
+            logger.warning(f"Agent 数据库连接失败: {e}")
+
+    if not db_ready:
+        try:
+            from backend.services.database_service import get_db_service
+            get_db_service().is_connected()
+            db_ready = True
+        except Exception:
+            pass
+
+    agent = AgentService(
+        provider=request.provider or settings.DEFAULT_LLM_PROVIDER,
+        api_key=request.api_key,
+        api_base=request.api_base,
+        model=request.model,
+        db_configured=db_ready,
+    )
+
+    try:
+        conversation_id = request.conversation_id or str(uuid.uuid4())
+        return await agent.run(
+            query=request.query,
+            history=request.history,
+            conversation_id=conversation_id,
+        )
+    except Exception as e:
+        logger.error(f"Agent 出错: {e}")
+        raise HTTPException(status_code=500, detail=f"Agent 处理失败: {str(e)}")

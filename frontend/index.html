@@ -35,6 +35,23 @@
             </div>
 
             <div class="sidebar-section">
+                <div class="section-title">🗄️ 数据库</div>
+                <button id="open-db-btn" class="btn-settings-trigger">
+                    <span id="db-status-badge" class="model-badge">🔴 未连接</span>
+                    <span class="btn-arrow">⚙️ 配置</span>
+                </button>
+            </div>
+
+            <div class="sidebar-section">
+                <div class="section-title">🤖 Agent 模式</div>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="agent-mode-toggle" checked />
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-label">启用工具调用</span>
+                </label>
+            </div>
+
+            <div class="sidebar-section">
                 <div class="section-title">💡 快捷提问</div>
                 <div class="quick-questions">
                     <button class="quick-question">如何新增一张销售订单？</button>
@@ -143,6 +160,59 @@
                         <button id="cancel-settings-btn" class="btn-cancel-settings">取消</button>
                     </div>
                     <div id="settings-msg" class="settings-msg"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 数据库配置弹窗 ========== -->
+    <div class="modal-overlay" id="db-modal" style="display:none;">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>🗄️ 数据库配置</h2>
+                <button class="btn-icon" id="close-db-modal">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="settings-form">
+                    <label class="settings-label">数据库类型</label>
+                    <select id="db-type-select" class="settings-select">
+                        <option value="mysql">🐬 MySQL</option>
+                        <option value="postgresql">🐘 PostgreSQL</option>
+                        <option value="sqlserver">🪟 SQL Server</option>
+                        <option value="oracle">🔴 Oracle</option>
+                        <option value="sqlite">📦 SQLite</option>
+                    </select>
+
+                    <div id="db-server-fields">
+                        <label class="settings-label">主机地址</label>
+                        <input type="text" id="db-host-input" class="settings-input" placeholder="localhost" />
+
+                        <label class="settings-label">端口</label>
+                        <input type="number" id="db-port-input" class="settings-input" placeholder="3306" />
+
+                        <label class="settings-label">数据库名</label>
+                        <input type="text" id="db-name-input" class="settings-input" placeholder="erp_db" />
+
+                        <label class="settings-label">用户名</label>
+                        <input type="text" id="db-user-input" class="settings-input" placeholder="root" />
+
+                        <label class="settings-label">密码</label>
+                        <input type="password" id="db-pass-input" class="settings-input" placeholder="输入密码..." />
+                    </div>
+
+                    <div id="db-sqlite-field" style="display:none;">
+                        <label class="settings-label">SQLite 文件路径</label>
+                        <input type="text" id="db-path-input" class="settings-input" placeholder=":memory: 或 /path/to/db.sqlite" />
+                    </div>
+
+                    <button id="db-test-btn" class="btn-test-db">🔌 测试连接</button>
+                    <div id="db-test-msg" class="settings-msg"></div>
+
+                    <div class="modal-actions">
+                        <button id="save-db-btn" class="btn-save-settings">💾 保存并连接</button>
+                        <button id="disconnect-db-btn" class="btn-cancel-settings">🔌 断开</button>
+                        <button id="cancel-db-btn" class="btn-cancel-settings">取消</button>
+                    </div>
                 </div>
             </div>
         </div>
