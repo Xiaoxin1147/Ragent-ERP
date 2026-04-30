@@ -20,7 +20,7 @@ const state = {
 const $ = id => document.getElementById(id);
 const els = {
     chatMessages: $('chat-messages'), userInput: $('user-input'), sendBtn: $('send-btn'),
-    clearBtn: $('clear-btn'), moduleSelect: $('module-select'),
+    clearBtn: $('clear-btn'), reloadSkillBtn: $('reload-skill-btn'), moduleSelect: $('module-select'),
     settingsModal: $('settings-modal'), openSettingsBtn: $('open-settings-btn'),
     closeSettingsModal: $('close-settings-modal'), cancelSettingsBtn: $('cancel-settings-btn'),
     providerSelect: $('provider-select'), apiKeyInput: $('api-key-input'), apiBaseInput: $('api-base-input'),
@@ -253,6 +253,12 @@ function bindEvents() {
     // Chat
     els.sendBtn.onclick = sendMessage;
     els.clearBtn.onclick = newConversation;
+    els.reloadSkillBtn.onclick = () => {
+        if (!state.dbConnected) { alert('请先连接数据库'); return; }
+        if (!state.apiKey) { alert('请先配置 AI 模型'); return; }
+        if (!confirm('将重新分析数据库并生成 Skill，消耗少量 Token，确定？')) return;
+        generateSkill(0);
+    };
     els.userInput.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
     els.userInput.oninput = autoResizeTextarea;
     els.moduleSelect.onchange = e => { state.currentModule = e.target.value; };
@@ -311,24 +317,30 @@ async function handleSaveDb() {
 
 async function generateSkill(tableCount) {
     if (!state.apiKey) return;
+    const oldBtn = els.reloadSkillBtn?.textContent;
+    if (els.reloadSkillBtn) els.reloadSkillBtn.textContent = '⏳ 分析中...';
     try {
         const r = await fetch(`${API_BASE}/skill/generate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                provider: state.currentProvider,
-                api_key: state.apiKey,
-                api_base: state.apiBase || undefined,
-                model: state.model || undefined,
+                provider: state.currentProvider, api_key: state.apiKey,
+                api_base: state.apiBase || undefined, model: state.model || undefined,
             }),
-            signal: AbortSignal.timeout(180000),
+            signal: AbortSignal.timeout(300000),
         });
         const d = await r.json();
         if (r.ok) {
             console.log(`Skills generated: ${d.table_count} tables, ${d.token_usage?.total_tokens || 0} tokens`);
+            if (els.reloadSkillBtn) els.reloadSkillBtn.textContent = '✅ Skill 已刷新';
+            setTimeout(() => { if (els.reloadSkillBtn) els.reloadSkillBtn.textContent = '🔄 刷新 Skill'; }, 3000);
+        } else {
+            alert('生成失败: ' + (d.detail || ''));
+            if (els.reloadSkillBtn) els.reloadSkillBtn.textContent = oldBtn || '🔄 刷新 Skill';
         }
     } catch (e) {
         console.warn('Skill generation failed:', e.message);
+        if (els.reloadSkillBtn) els.reloadSkillBtn.textContent = oldBtn || '🔄 刷新 Skill';
     }
 }
 async function handleDisconnectDb() {
