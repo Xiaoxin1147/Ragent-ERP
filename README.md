@@ -2,79 +2,66 @@
   <img src="frontend/assets/logo.svg" alt="Logo" width="120" />
 </p>
 
-<h1 align="center">ERP 智能问答助手</h1>
+<h1 align="center">Ragent-ERP — 通用型 ERP 智能助手</h1>
 
 <p align="center">
-  <strong>基于 RAG 技术的企业 ERP 系统 AI 客服解决方案</strong>
+  <strong>基于 AI Agent + RAG 的企业 ERP 数据分析与问答系统</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.10+-blue.svg" alt="Python" />
-  <img src="https://img.shields.io/badge/FastAPI-0.115-green.svg" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/MiMo-V2.5--Pro-orange.svg" alt="MiMo" />
-  <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License" />
-  <img src="https://img.shields.io/badge/Status-Active-success.svg" alt="Status" />
+  <img src="https://img.shields.io/badge/Python-3.10+-blue.svg" />
+  <img src="https://img.shields.io/badge/FastAPI-0.115-green.svg" />
+  <img src="https://img.shields.io/badge/DeepSeek-V3-purple.svg" />
+  <img src="https://img.shields.io/badge/ECharts-5.5-red.svg" />
+  <img src="https://img.shields.io/badge/License-MIT-yellow.svg" />
 </p>
 
 ---
 
 ## 📖 项目简介
 
-**ERP 智能问答助手** 是一个面向企业用户的 AI 智能客服系统，专注于解答 ERP（企业资源计划）系统的操作问题、功能咨询和故障排查。
+**Ragent-ERP** 是一个通用的 AI Agent 驱动的 ERP 智能助手。不同于传统客服只做知识问答，它能够：
 
-本系统采用 **RAG（检索增强生成）** 技术架构，将企业 ERP 知识文档向量化存储，在用户提问时自动检索相关知识片段，结合大语言模型生成精准、可溯源的回答。
-
-> 🎯 **本项目已集成小米 MiMo 大模型 API**，作为默认推理引擎，同时支持 OpenAI、DeepSeek 等多模型切换。
+- 🔍 **直接查询数据库** — AI 自动生成 SQL 并执行
+- 📊 **数据可视化** — 查询结果以 ECharts 图表展示
+- 🧠 **智能分析** — LLM 自动推断表结构、生成业务查询指南
+- 🔌 **多模型切换** — DeepSeek / OpenAI / MiMo 前端一键配置
+- 🗄️ **通用适配** — 连接任何 ERP 数据库，自动生成 schema 和查询指南
 
 ## ✨ 核心特性
 
-<table>
-<tr>
-<td width="50%">
-
-- 🤖 **智能问答** — 基于企业知识库的精准问答，回答可追溯
-- 📚 **RAG 架构** — 检索增强生成，知识库实时更新
-- 🔌 **多模型支持** — MiMo / OpenAI / DeepSeek 一键切换
-- 💬 **多轮对话** — 支持上下文记忆的连续对话
-- 📊 **参考溯源** — 每条回答附带参考知识来源
-
-</td>
-<td width="50%">
-
-- 🏭 **ERP 专精** — 内置财务、采购、销售、库存、HR、生产等模块知识
-- 🌊 **流式输出** — 支持 SSE 流式响应，打字机效果
-- 🎨 **现代 UI** — 简洁专业的聊天界面，支持深色/浅色主题
-- 🐳 **Docker 部署** — 一键部署，开箱即用
-- 📝 **文档导入** — 支持 Markdown、PDF、Word、TXT 格式
-
-</td>
-</tr>
-</table>
+| 特性 | 说明 |
+|------|------|
+| 🤖 **AI Agent** | Function Calling + 工具调用，自动执行 SQL 查询 |
+| 📊 **数据图表** | ECharts 渲染柱状图/折线图/饼图 |
+| 💬 **对话历史** | 自动保存、恢复、删除，最多 20 条 |
+| 🔌 **多模型** | DeepSeek / OpenAI / MiMo，前端配置 API Key |
+| 🗄️ **5 种数据库** | MySQL / PostgreSQL / SQL Server / Oracle / SQLite |
+| 🎯 **Skill 自动生成** | 连接新库后 LLM 自动分析表结构并生成查询指南 |
+| 📚 **RAG 知识库** | ChromaDB + TF-IDF/Sentence-Transformers |
+| 🐳 **Docker** | 一键部署 |
 
 ## 🏗️ 技术架构
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                      用户浏览器                               │
-│                  (HTML / CSS / JavaScript)                   │
-└─────────────────────┬───────────────────────────────────────┘
-                      │ HTTP/SSE
-┌─────────────────────▼───────────────────────────────────────┐
-│                    FastAPI 后端服务                           │
-│  ┌──────────┐  ┌──────────────┐  ┌──────────────────────┐   │
-│  │ 路由层   │  │   RAG 服务   │  │   ERP 知识管理       │   │
-│  │ /api/v1  │  │  检索+生成   │  │   文档导入/管理       │   │
-│  └────┬─────┘  └──────┬───────┘  └──────────┬───────────┘   │
-│       │               │                     │               │
-│  ┌────▼───────────────▼─────────────────────▼───────────┐   │
-│  │                    核心服务层                          │   │
-│  │  ┌──────────────┐  ┌──────────────────────────────┐   │   │
-│  │  │  LLM 服务    │  │     向量数据库 (ChromaDB)      │   │   │
-│  │  │ MiMo/OpenAI  │  │   Sentence-Transformers        │   │   │
-│  │  │ /DeepSeek    │  │   Embedding + Search           │   │   │
-│  │  └──────────────┘  └──────────────────────────────┘   │   │
-│  └──────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────┘
+用户浏览器 (HTML/CSS/JS + ECharts)
+        │
+┌───────▼──────────────────────────────────────────┐
+│                  FastAPI 后端                       │
+│                                                    │
+│  ┌─────────────┐  ┌──────────────┐  ┌──────────┐ │
+│  │ Agent 服务   │  │  RAG 服务    │  │ DB 服务  │ │
+│  │ Function     │  │ 检索+生成    │  │ 5种数据库 │ │
+│  │ Calling      │  │              │  │ 连接管理  │ │
+│  └──────┬──────┘  └──────┬───────┘  └────┬─────┘ │
+│         │                │               │       │
+│  ┌──────▼────────────────▼───────────────▼─────┐ │
+│  │              核心服务层                       │ │
+│  │  LLM Service │ ChromaDB │ Schema Analyzer    │ │
+│  │  DeepSeek/   │ 向量库   │ 自动生成 Skill     │ │
+│  │  OpenAI/MiMo │          │                    │ │
+│  └──────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────┘
 ```
 
 ## 🚀 快速开始
@@ -82,160 +69,103 @@
 ### 环境要求
 
 - Python 3.10+
-- pip
-- (可选) Docker & Docker Compose
+- (可选) Docker
 
 ### 1. 克隆项目
 
 ```bash
-git clone https://github.com/yourusername/erp-ai-assistant.git
-cd erp-ai-assistant
+git clone https://gitee.com/get-inside_0/ragent-erp.git
+cd ragent-erp
 ```
 
-### 2. 配置环境变量
+### 2. 安装依赖
 
 ```bash
-cp .env.example .env
-# 编辑 .env 文件，填入你的 MiMo API Key 等信息
-```
-
-### 3. 安装依赖
-
-```bash
-# 创建虚拟环境（推荐）
 python -m venv venv
-venv\Scripts\activate  # Windows
-source venv/bin/activate  # macOS/Linux
-
-# 安装依赖
+.\venv\Scripts\Activate.ps1    # Windows
 pip install -r requirements.txt
 ```
 
-### 4. 启动服务
+### 3. 启动
 
 ```bash
 python -m backend.main
 ```
 
-启动后访问：
-- **前端聊天界面**: http://localhost:8000
-- **API 文档 (Swagger)**: http://localhost:8000/docs
-- **API 文档 (ReDoc)**: http://localhost:8000/redoc
+访问 `http://localhost:8000`，在左侧配置 DeepSeek API Key 即可使用。
 
-### 5. Docker 部署
+### 4. 连接数据库（可选）
 
-```bash
-docker-compose up -d
-```
+在左侧「数据库」配置中填入连接信息，保存后系统自动分析表结构并生成查询指南，之后即可用自然语言查询数据。
 
 ## 📡 API 接口
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | `GET` | `/api/v1/health` | 健康检查 |
-| `POST` | `/api/v1/chat` | 发送问答（非流式） |
-| `POST` | `/api/v1/chat/stream` | 发送问答（流式） |
+| `POST` | `/api/v1/chat` | RAG 问答 |
+| `POST` | `/api/v1/agent/chat` | Agent 智能问答（含 SQL 工具） |
+| `POST` | `/api/v1/database/connect` | 配置数据库连接 |
+| `GET` | `/api/v1/database/status` | 数据库状态 |
+| `POST` | `/api/v1/skill/generate` | 自动生成查询指南 |
+| `POST` | `/api/v1/skill/reload` | 刷新 Skill 缓存 |
 | `POST` | `/api/v1/knowledge/upload` | 上传知识文档 |
-| `POST` | `/api/v1/knowledge/ingest` | 导入文本知识 |
-| `GET` | `/api/v1/knowledge/stats` | 知识库统计 |
-| `GET` | `/api/v1/modules` | ERP 模块列表 |
-| `GET` | `/api/v1/providers` | LLM 提供商列表 |
-
-### 问答请求示例
-
-```bash
-curl -X POST http://localhost:8000/api/v1/chat \
-  -H "Content-Type: application/json" \
-  -d '{
-    "query": "如何新增一张销售订单？",
-    "module": "sales",
-    "stream": false
-  }'
-```
 
 ## 📂 项目结构
 
 ```
-erp-ai-assistant/
+ragent-erp/
 ├── backend/
-│   ├── main.py                 # FastAPI 主入口
-│   ├── config.py               # 配置管理
-│   ├── api/
-│   │   └── routes.py           # API 路由
-│   ├── models/
-│   │   └── schemas.py          # Pydantic 数据模型
+│   ├── main.py                    # FastAPI 入口
+│   ├── config.py                  # 配置管理
+│   ├── api/routes.py              # 18 个 API 路由
+│   ├── models/schemas.py          # 数据模型
 │   ├── services/
-│   │   ├── llm_service.py      # LLM 调用服务
-│   │   ├── rag_service.py      # RAG 问答服务
-│   │   └── erp_service.py      # ERP 知识管理
+│   │   ├── agent_service.py       # AI Agent (Function Calling)
+│   │   ├── rag_service.py         # RAG 检索增强
+│   │   ├── llm_service.py         # 多模型调用
+│   │   ├── database_service.py    # 5 种数据库连接
+│   │   ├── schema_analyzer.py     # 自动分析生成 Skill
+│   │   ├── skill_parser.py        # Skill 文件解析
+│   │   └── erp_service.py         # 知识库管理
 │   ├── core/
-│   │   ├── embeddings.py       # 向量嵌入
-│   │   └── vector_store.py     # ChromaDB 向量库
+│   │   ├── embeddings.py          # TF-IDF / Sentence-Transformers
+│   │   └── vector_store.py        # ChromaDB
 │   └── data/
-│       └── erp_knowledge/      # ERP 知识文档
+│       ├── db_schema_skill.md     # 表结构 (自动生成)
+│       ├── db_query_guide.md      # 查询指南 (自动生成)
+│       └── erp_knowledge/         # RAG 知识文档
 ├── frontend/
-│   ├── index.html              # 聊天界面
-│   ├── style.css               # 样式
-│   └── app.js                  # 交互逻辑
+│   ├── index.html                 # 聊天界面 + 弹窗
+│   ├── style.css                  # 样式
+│   └── app.js                     # 交互 + 图表 + 历史
 ├── scripts/
-│   ├── ingest_docs.py          # 批量导入文档
-│   └── test_api.py             # API 测试
+│   ├── ingest_docs.py
+│   └── test_api.py
 ├── docker/
-│   └── Dockerfile              # Docker 镜像
 ├── docker-compose.yml
-├── requirements.txt
-├── .env.example
-└── README.md
+└── requirements.txt
 ```
 
-## 🔧 配置说明
+## 🔧 前端配置
 
-编辑 `.env` 文件配置系统参数：
+所有配置在前端完成，无需修改代码：
 
-```env
-# 默认 LLM 提供商（mimo / openai / deepseek）
-DEFAULT_LLM_PROVIDER=mimo
+| 配置项 | 说明 |
+|--------|------|
+| **模型设置** | 选择 DeepSeek/OpenAI/MiMo，填入 API Key，自动填充默认地址 |
+| **数据库** | 选择类型 MySQL/PG/MSSQL/Oracle/SQLite，填入连接信息 |
+| **Agent 模式** | 开关控制是否启用 SQL 查询工具 |
 
-# MiMo API 配置 (获取地址: https://platform.xiaomimimo.com)
-MIMO_API_KEY=your_mimo_api_key
-MIMO_API_BASE=https://api.xiaomimimo.com/v1
-MIMO_MODEL=mimo-v2.5-pro
-
-# RAG 配置
-RAG_TOP_K=5                # 检索文档数
-RAG_SIMILARITY_THRESHOLD=0.7  # 相似度阈值
-MAX_HISTORY_LENGTH=10      # 对话历史长度
-```
+配置信息存储在浏览器 localStorage，不经过服务端。
 
 ## 🎯 使用场景
 
-- ✅ **员工自助答疑** — 员工遇到操作问题，直接问 AI 不用等 IT 支持
-- ✅ **新员工培训** — 新人在使用系统中随时获取操作指导
-- ✅ **知识沉淀** — 将散落的操作手册、FAQ 集中管理，AI 自动检索
-- ✅ **24/7 在线支持** — 不受工作时间限制，随时解答用户问题
-
-## 🧠 关于 RAG 与 MiMo
-
-本系统采用 RAG（Retrieval-Augmented Generation）技术：
-
-1. **离线阶段**：将 ERP 知识文档切分为语义片段，通过 Embedding 模型向量化后存入 ChromaDB
-2. **在线阶段**：用户提问 → 向量检索 → 取 Top-K 相关文档 → 与问题拼接 Prompt → MiMo 大模型生成回答
-
-这种方式相比纯大模型问答的优势：
-- **知识可控**：回答基于企业自有知识库，不会"胡编乱造"
-- **实时更新**：新增知识文档后可即时生效，无需重新训练模型
-- **可追溯性**：每条回答标明参考来源，便于验证
-
-## 🤝 贡献
-
-欢迎提交 Issue 和 Pull Request！
+- 📊 "帮我查 3 月各客户销售额，用图表展示"
+- 📋 "导出本月采购订单为 CSV"
+- ❓ "如何新增一张销售订单？"（RAG 知识库）
+- 📈 "对比今年和去年同期的销售额"
 
 ## 📄 许可证
 
 MIT License © 2026
-
----
-
-<p align="center">
-  <sub>Built with ❤️ for the MiMo 百万亿 Token 创造者激励计划</sub>
-</p>
