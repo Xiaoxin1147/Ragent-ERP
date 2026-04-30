@@ -368,28 +368,53 @@ function renderAllMessages() {
 }
 
 // ============================================================
-// Chart
+// Chart detection
 // ============================================================
 let _chartData = null;
 
 function hasTabularData(text) {
-    return /^\|.+\|[\s\S]*\|[-|]+\|/m.test(text) || text.includes('| ---') || text.includes('|------');
+    if (!text) return false;
+    // Markdown table: | col1 | col2 |
+    if (/\|.+\|/.test(text) && text.includes('---')) return true;
+    // HTML table
+    if (/<table/i.test(text)) return true;
+    // Plain rows with numbers (data dump)
+    const lines = text.split('\n').filter(l => l.trim());
+    if (lines.length >= 3) {
+        const dataLines = lines.filter(l => /\d/.test(l));
+        return dataLines.length >= 2;
+    }
+    return false;
 }
 
 function parseTable(text) {
-    const lines = text.split('\n').filter(l => l.trim().startsWith('|') && !l.includes('---'));
-    if (lines.length < 2) return null;
-    const headers = lines[0].split('|').map(s => s.trim()).filter(Boolean);
-    const rows = [];
-    for (let i = 1; i < lines.length; i++) {
-        const vals = lines[i].split('|').map(s => s.trim()).filter(Boolean);
-        if (vals.length >= headers.length) {
-            const row = {};
-            headers.forEach((h, j) => { row[h] = isNaN(vals[j]) ? vals[j] : parseFloat(vals[j]); });
-            rows.push(row);
+    // Try Markdown table
+    const mdLines = text.split('\n').filter(l => l.trim().startsWith('|') && !l.includes('---'));
+    if (mdLines.length >= 2) {
+        const headers = mdLines[0].split('|').map(s => s.trim()).filter(Boolean);
+        const rows = [];
+        for (let i = 1; i < mdLines.length; i++) {
+            const vals = mdLines[i].split('|').map(s => s.trim()).filter(Boolean);
+            if (vals.length >= headers.length) {
+                const row = {};
+                headers.forEach((h, j) => {
+                    const v = vals[j] || '';
+                    row[h] = isNaN(Number(v)) || v === '' ? v : parseFloat(v);
+                });
+                rows.push(row);
+            }
         }
+        if (rows.length > 0) return { headers, rows };
     }
-    return rows.length > 0 ? { headers, rows } : null;
+
+    // Try plain text data (lines with numbers)
+    const lines = text.split('\n').filter(l => l.trim() && /\d/.test(l));
+    if (lines.length >= 2) {
+        const rows = lines.map((l, i) => ({ name: 'Row ' + (i + 1), value: parseFloat(l.replace(/[^0-9.]/g, '')) || 0 }));
+        return { headers: ['name', 'value'], rows };
+    }
+
+    return null;
 }
 
 function showChart(data) {
