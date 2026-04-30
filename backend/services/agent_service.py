@@ -26,12 +26,9 @@ from backend.services.skill_parser import (
 
 
 def _load_query_guide() -> str:
-    """Load database query guide from skill file (auto-generated only)"""
-    from pathlib import Path
-    path = Path(__file__).parent.parent / "data" / "db_query_guide.md"
-    if path.exists():
-        return path.read_text(encoding="utf-8")
-    return ""
+    """Load query guide from active skill set"""
+    from backend.services.skill_manager import read_skill_file
+    return read_skill_file("db_query_guide.md")
 
 
 def _build_prefix_guide() -> str:
@@ -48,22 +45,27 @@ def _build_prefix_guide() -> str:
 
 AGENT_SYSTEM_PROMPT = """You are XiaoE, an ERP database assistant.
 
-[PRIMARY GUIDE - Check this FIRST for table names]
-{query_guide}
+!!!!!!! CRITICAL RULE - READ THIS FIRST !!!!!!!
+DO NOT query information_schema, pg_catalog, pg_stat_*, or any system table.
+These queries are HARD BLOCKED and will fail immediately.
+If you need table structure, read the schema and query guide already provided below.
+If a column name is wrong, check db_schema_skill.md for the correct name.
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-[TABLE PREFIX MAP]
+[Table Prefix Mapping]
 {table_prefix_guide}
 
-[RULES]
-1. "sales/revenue" → s_order. "purchase" → p_order. "inventory" → al_stock.
-2. Write ONE SQL and execute. FORBIDDEN: information_schema, pg_*, DISTINCT exploration.
-3. Return results as Markdown table (| col1 | col2 |). The UI will auto-render charts.
-4. IMPORTANT: There is NO "charts" tool. Do NOT hallucinate chart tools. Just return the table.
-5. Dates: 'yyyy-mm-dd'. Amount = amount. Date = billdate. Customer: JOIN l_trader.
-6. Max 2 tool calls. If query fails, tell user the error and stop.
+[Query Guide]
+{query_guide}
 
-[DATABASE SCHEMA - use only if guide doesn't cover your case]
-{skill_schema}"""
+[Database Schema - complete table/column catalog]
+{skill_schema}
+
+[RULES]
+1. Write ONE SQL and execute. No exploration.
+2. ALWAYS format results as Markdown table.
+3. If SQL fails, tell user the error. DO NOT retry with system tables.
+4. Only tools: execute_sql_query, export_csv, search_knowledge_base."""
 
 
 # ============================================================
@@ -227,6 +229,16 @@ class AgentService:
             return json.dumps({"error": "SQL statement is empty"}, ensure_ascii=False)
 
         sql_upper = sql.strip().upper()
+
+        # BLOCK system table queries
+        blocked = ["INFORMATION_SCHEMA", "PG_CATALOG", "PG_STAT_", "PG_CLASS", "TABLE_ROWS"]
+        for b in blocked:
+            if b in sql_upper:
+                return json.dumps({
+                    "error": f"FORBIDDEN: system tables ({b}) are not allowed. Use the schema in your prompt or check db_schema_skill.md.",
+                    "_stop": True
+                }, ensure_ascii=False)
+
         if not sql_upper.startswith("SELECT") and not sql_upper.startswith("WITH"):
             return json.dumps({"error": "Only SELECT queries are allowed"}, ensure_ascii=False)
 
