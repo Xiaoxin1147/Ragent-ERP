@@ -22,6 +22,7 @@ from backend.models.schemas import (
     DBConfigRequest,
     DBStatusResponse,
     AgentChatRequest,
+    SkillGenerateRequest,
 )
 from backend.services.rag_service import RAGService
 from backend.services.erp_service import erp_service
@@ -331,11 +332,8 @@ async def reload_skill():
 
 
 @router.post("/skill/generate")
-async def generate_skill(request: AgentChatRequest = None):
-    """自动分析已连接的数据库，生成定制化查询指南
-
-    需要先连接数据库，然后调用此接口，LLM 会分析所有表结构并生成查询指南。
-    """
+async def generate_skill(request: SkillGenerateRequest = None):
+    """自动分析已连接的数据库，生成定制化查询指南"""
     from backend.services.schema_analyzer import SchemaAnalyzer
     from backend.services.skill_parser import invalidate_cache
 

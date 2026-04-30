@@ -109,3 +109,11 @@ class AgentChatRequest(ChatRequest):
     """Agent 聊天请求（继承 ChatRequest，增加 agent 模式标志）"""
     use_agent: bool = Field(True, description="是否启用 Agent 工具调用模式")
     db_config: Optional[DBConfigRequest] = Field(None, description="数据库配置（前端传入）")
+
+
+class SkillGenerateRequest(BaseModel):
+    """Skill 生成请求（不需要 query 字段）"""
+    provider: Optional[str] = Field(None, description="LLM 提供商")
+    api_key: Optional[str] = Field(None, description="API Key")
+    api_base: Optional[str] = Field(None, description="API 地址")
+    model: Optional[str] = Field(None, description="模型名称")
