@@ -1,6 +1,7 @@
 """
 AI Agent 服务
 基于 Function Calling 实现数据库查询、看板展示、数据导出等工具调用
+优先读取 db_schema_skill.md 中的表结构，找不到时再扫描数据库
 """
 
 import csv
@@ -16,6 +17,13 @@ from backend.core.vector_store import vector_store
 from backend.models.schemas import ChatMessage, ChatResponse, SourceDocument
 from backend.services.llm_service import LLMService
 from backend.services.database_service import get_db_service, DatabaseService
+from backend.services.skill_parser import (
+    parse_skill_file,
+    get_skill_schema_text,
+    get_skill_table_schema,
+    get_skill_tables,
+)
+
 
 # ============================================================
 # Agent System Prompt
@@ -26,18 +34,25 @@ AGENT_SYSTEM_PROMPT = """你是小Ｅ，一个专业的 ERP 智能助手，具�
 【你的能力】
 1. 理解用户的自然语言需求
 2. 查询 ERP 知识库获取操作指导
-3. **直接查询数据库**获取实时数据（销售订单、库存、财务报表等）
+3. **直接查询数据库**获取实时数据（订单、库存、财务等）
 4. 将查询结果以表格、看板等形式呈现
 5. 导出数据为 CSV 格式供下载
 
-【工作流程】
-当用户提出数据相关需求时（如"展示本月销售订单"、"库存还有多少"）：
-1. 先用 `get_database_schema` 了解有哪些表和字段
-2. 再根据需求构造 SQL 查询
-3. 用 `execute_sql_query` 执行查询
-4. 将结果以友好的方式呈现给用户
+【数据库表结构】
+系统已内置完整的数据库 Schema（见下方），包含所有表和字段的中文说明。
+- **优先使用内置 Schema**编写 SQL，无需额外调用 get_database_schema
+- 只有当内置 Schema 中找不到目标表时，才调用 get_database_schema 扫描数据库
+- 表名和字段名均来自真实数据库，可直接在 SQL 中使用
+
+{skill_schema}
 
 【SQL 编写规范】
+- 只写 SELECT 查询
+- 日期条件格式: '2026-04-01'
+- 金额相关字段通常包含: amount, total, price, money 等
+- 时间字段通常包含: billdate, created, time, date 等
+- 限制返回行数，默认不超过 50 行
+- 所有字段名和表名严格使用 Schema 中定义的真实名称"""
 - 只写 SELECT 查询，不要写 INSERT/UPDATE/DELETE
 - 日期条件使用引号包裹，格式如 '2026-04-01'
 - 涉及金额的列通常命名为 amount, total, price 等
@@ -194,24 +209,49 @@ class AgentService:
             return json.dumps({"error": str(e)}, ensure_ascii=False)
 
     def _tool_get_schema(self) -> str:
-        """工具：获取数据库结构"""
-        db = get_db_service()
-        schema = db.get_full_schema()
-        if not schema:
-            return json.dumps({"message": "数据库中暂无表"}, ensure_ascii=False)
+        """工具：获取数据库结构（优先从 Skill 读取，找不到时扫描 DB）"""
+        # 1. 先尝试从 skill 获取
+        schema = parse_skill_file()
+        if schema:
+            skill_text = get_skill_schema_text(max_tables=80)
+            # 2. 再尝试从 DB 补充 skill 中没有的表
+            try:
+                db = get_db_service()
+                if db.is_connected():
+                    skill_tables = set(get_skill_tables())
+                    db_tables = set(db.get_tables())
+                    missing = db_tables - skill_tables
+                    if missing:
+                        extra_lines = ["\n## 以下表在 Skill 中未定义，来自数据库实时扫描:\n"]
+                        for t in sorted(missing)[:30]:
+                            cols = db.get_table_schema(t)
+                            fields_str = ", ".join(f"{c['column']}({c['type']})" for c in cols)
+                            extra_lines.append(f"- **{t}** ({len(cols)}字段): {fields_str}")
+                        skill_text += "\n".join(extra_lines)
+            except Exception as e:
+                logger.debug(f"DB schema 补充失败: {e}")
 
-        # 格式化为 LLM 友好的文本
-        lines = ["数据库表结构如下：\n"]
-        for table, cols in schema.items():
-            lines.append(f"## 表: {table}")
-            lines.append("| 字段 | 类型 | 可为空 | 主键 |")
-            lines.append("|------|------|--------|------|")
-            for c in cols:
-                pk = "是" if c["pk"] else "否"
-                nullable = "是" if c["nullable"] else "否"
-                lines.append(f"| {c['column']} | {c['type']} | {nullable} | {pk} |")
-            lines.append("")
-        return "\n".join(lines)
+            return skill_text
+
+        # 3. Skill 为空，直接扫描 DB
+        try:
+            db = get_db_service()
+            full = db.get_full_schema()
+            if not full:
+                return json.dumps({"message": "数据库和 Skill 中均无表结构信息"}, ensure_ascii=False)
+            lines = ["数据库实时扫描结果：\n"]
+            for table, cols in full.items():
+                lines.append(f"## {table}")
+                lines.append("| 字段 | 类型 | 可为空 | 主键 |")
+                lines.append("|------|------|--------|------|")
+                for c in cols:
+                    pk = "是" if c["pk"] else "否"
+                    nullable = "是" if c["nullable"] else "否"
+                    lines.append(f"| {c['column']} | {c['type']} | {nullable} | {pk} |")
+                lines.append("")
+            return "\n".join(lines)
+        except Exception as e:
+            return json.dumps({"error": f"无法获取数据库结构: {str(e)}"}, ensure_ascii=False)
 
     def _tool_execute_sql(self, sql: str, reason: str = "") -> str:
         """工具：执行 SQL 查询"""
@@ -272,27 +312,39 @@ class AgentService:
         import time
         start_time = time.time()
 
-        # 构建消息
-        messages = [{"role": "system", "content": AGENT_SYSTEM_PROMPT}]
+        # 加载 skill schema
+        skill_text = get_skill_schema_text(max_tables=60)
+        skill_tables = get_skill_tables()
+
+        # 构建系统 prompt
+        system_prompt = AGENT_SYSTEM_PROMPT.format(skill_schema=skill_text)
+
+        messages = [{"role": "system", "content": system_prompt}]
 
         # 历史对话
         if history:
-            for msg in history[-6:]:  # 最近 6 条
+            for msg in history[-6:]:
                 messages.append({"role": msg.role, "content": msg.content})
 
-        # 如果数据库已配置，附上 schema 概览
+        # 数据库状态提示
         if self.db_configured:
             try:
                 db = get_db_service()
-                tables = db.get_tables()
-                tables_info = f"\n\n【当前数据库概况】\n已连接数据库，包含以下表: {', '.join(tables[:20])}" if tables else ""
-                messages.append({"role": "system", "content": f"数据库已连接，可用工具查询实时数据。{tables_info}"})
+                live_tables = db.get_tables()
+                # 找出 skill 里没有的表
+                new_tables = [t for t in live_tables if t not in skill_tables]
+                if new_tables:
+                    hint = f"\n\n⚠️ 数据库中还有 {len(new_tables)} 个表未在 Skill 中定义，如需使用请调用 get_database_schema 查看: {', '.join(new_tables[:10])}"
+                    if len(new_tables) > 10:
+                        hint += f" ... 等"
+                    messages.append({"role": "system", "content": f"数据库已连接。{hint}"})
+                else:
+                    messages.append({"role": "system", "content": "数据库已连接。所有表结构已在 Skill 中定义，可直接编写 SQL。"})
             except Exception:
                 pass
 
         messages.append({"role": "user", "content": query})
 
-        # 选择工具集
         tools = ALL_TOOLS if self.db_configured else [RAG_TOOL]
 
         total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}

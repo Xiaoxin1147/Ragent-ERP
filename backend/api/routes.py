@@ -300,6 +300,36 @@ async def database_disconnect():
 
 
 # ============================
+# Schema Skill 管理
+# ============================
+
+@router.get("/skill/schema")
+async def get_skill_info():
+    """获取 Schema Skill 信息"""
+    from backend.services.skill_parser import parse_skill_file, get_skill_tables
+    schema = parse_skill_file()
+    tables = get_skill_tables()
+    return {
+        "loaded": len(schema) > 0,
+        "table_count": len(tables),
+        "tables": tables[:30],
+        "total_tables": len(tables),
+    }
+
+
+@router.post("/skill/reload")
+async def reload_skill():
+    """重新加载 Schema Skill 文件（修改 SKILL.md 后调用）"""
+    from backend.services.skill_parser import invalidate_cache, parse_skill_file
+    invalidate_cache()
+    schema = parse_skill_file()
+    return {
+        "status": "reloaded",
+        "table_count": len(schema),
+    }
+
+
+# ============================
 # Agent 智能问答（含工具调用）
 # ============================
 
