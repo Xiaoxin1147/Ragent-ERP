@@ -156,7 +156,11 @@ class DatabaseService:
 
         try:
             cursor = self._connection.cursor()
-            cursor.execute(sql, params)
+
+            if params:
+                cursor.execute(sql, params)
+            else:
+                cursor.execute(sql)
 
             # 获取列名
             columns = []

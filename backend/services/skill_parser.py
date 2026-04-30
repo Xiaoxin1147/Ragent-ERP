@@ -100,6 +100,29 @@ def get_skill_tables() -> list[str]:
     return _skill_tables
 
 
+def _parse_prefix_mapping() -> dict:
+    """从 SKILL.md 文件头部解析「表前缀 → 业务域对照」表格
+
+    格式:
+    | 前缀 | 业务域 | 核心表举例 |
+    | `s_` | 销售管理 | s_deputesale, s_order |
+    """
+    import re
+    filepath = Path(__file__).parent.parent / "data" / "db_schema_skill.md"
+    if not filepath.exists():
+        return {}
+    content = filepath.read_text(encoding="utf-8")
+    # 匹配 | `prefix` | description | ... |
+    pattern = re.compile(r'\|\s*`(\w+_)`\s*\|\s*(.+?)\s*\|')
+    mapping = {}
+    for m in pattern.finditer(content):
+        prefix = m.group(1)
+        desc = m.group(2).strip()
+        if prefix and desc and not prefix.startswith('-'):
+            mapping[prefix] = desc
+    return mapping
+
+
 def get_skill_table_schema(table_name: str) -> Optional[dict]:
     """获取指定表的 schema（优先从 skill 查找）"""
     schema = parse_skill_file()
@@ -117,38 +140,49 @@ def get_skill_table_schema(table_name: str) -> Optional[dict]:
 def get_skill_schema_text(max_tables: int = 50) -> str:
     """
     将 skill schema 格式化为 LLM 友好的文本
-
-    如果表太多，只返回常见业务表（由关键词过滤）
+    表前缀映射从 SKILL.md 文件头部的表格自动读取
     """
     schema = parse_skill_file()
     if not schema:
         return ""
 
-    # 常见业务关键词（优先展示）
-    business_keywords = [
-        'sale', 'purchase', 'inventory', 'stock', 'customer', 'supplier',
-        'finance', 'account', 'pay', 'charge', 'receipt', 'invoice',
-        'order', 'goods', 'product', 'employee', 'department', 'shop',
-        'money', 'bank', 'bill', 'check', 'report', 'ware',
+    # 从 SKILL.md 文件头部提取表前缀映射表
+    prefix_map = _parse_prefix_mapping()
+
+    # 构建业务域引导
+    domain_lines = ["## 表前缀 → 业务域对照（来自 SKILL.md）\n"]
+    domain_lines.append("根据用户需求选择正确前缀的表：\n")
+    if prefix_map:
+        for prefix, desc in prefix_map.items():
+            domain_lines.append(f"- `{prefix}*` → {desc}")
+    domain_lines.append("")
+
+    # 按前缀分类（从文件映射表读取业务前缀）
+    business_prefixes = list(prefix_map.keys()) if prefix_map else [
+        's_', 'p_', 'i_', 'a_', 'ac_', 'c_', 'b_', 'hr_', 'crm_',
+        'mnf_', 'w_', 'qlt_', 'f_', 'm_', 'sys_',
     ]
 
     # 分类：业务表 + 其他表
     business_tables = {}
     other_tables = {}
     for name, info in schema.items():
-        is_biz = any(kw in name.lower() for kw in business_keywords)
+        is_biz = any(name.startswith(p) for p in business_prefixes)
         if is_biz:
             business_tables[name] = info
         else:
             other_tables[name] = info
 
     lines = [f"## 数据库 Schema（来自 SKILL.md，共 {len(schema)} 个表）\n"]
+    lines.extend(domain_lines)
 
-    # 先列业务表
+    # 先列核心业务表
     lines.append("### 核心业务表\n")
-    for i, (name, info) in enumerate(business_tables.items()):
-        if i >= max_tables:
+    count = 0
+    for name, info in business_tables.items():
+        if count >= max_tables:
             break
+        count += 1
         fields_str = ", ".join(
             f"{f['name']}({f['description']})" if f['description'] else f['name']
             for f in info['fields']

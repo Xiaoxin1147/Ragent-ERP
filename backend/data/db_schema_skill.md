@@ -1,5 +1,30 @@
 # 数据库结构查询助手
 
+## 表前缀 → 业务域对照
+> Agent 根据此映射选择正确的表，请保持更新
+
+| 前缀 | 业务域 | 核心表举例 |
+|------|--------|-----------|
+| `s_` | 销售管理 | s_deputesale(委托销售), s_order(销售订单) |
+| `p_` | 采购管理 | p_order(采购订单), p_orderdetail(采购明细) |
+| `i_` | 库存管理 | i_allot(调拨), i_check(盘点), i_in(入库) |
+| `a_` | 收付款 | a_charge(收款), a_pay(付款), a_counteract(往来核销) |
+| `ac_` | 财务核算 | ac_account(科目), ac_voucher(凭证) |
+| `crm_` | 客户关系 | crm_activity(活动), crm_customer(客户) |
+| `c_` | 考勤管理 | c_attence(出勤), c_leave(请假) |
+| `hr_` | 人力资源 | hr_accession(入职), hr_dimission(离职) |
+| `b_` | 费用报销 | b_expense(费用), b_expenseapp(报销申请) |
+| `mnf_` | 生产制造 | mnf_workorder(工单), mnf_bom(BOM) |
+| `w_` | 仓库调度 | w_dispatch(派工), w_pass(收发) |
+| `qlt_` | 质量管理 | qlt_apply(质检申请), qlt_checkup(检验) |
+| `f_` | 外贸管理 | f_export(出口), f_exportapply(出口申请) |
+| `pos_` | POS零售 | pos_sale(POS销售), pos_award(促销) |
+| `sys_` | 系统设置 | sys_cashflow(现金流量), sys_parameter(参数) |
+| `am_` | 系统菜单 | am_sysmenu(系统菜单), am_board(看板) |
+| `oa_` | OA办公 | oa_action(流程), oa_addressgroup(通讯录) |
+
+---
+
 
 ## sd714_szjr数据库所有表结构 (共1002个表)
 
