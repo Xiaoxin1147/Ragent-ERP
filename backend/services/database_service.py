@@ -159,37 +159,48 @@ class DatabaseService:
             cursor.execute(sql, params)
 
             # 获取列名
+            columns = []
             if hasattr(cursor, "description") and cursor.description:
-                columns = [desc[0] for desc in cursor.description]
-            else:
-                columns = []
+                for desc in cursor.description:
+                    if desc and len(desc) > 0:
+                        columns.append(desc[0])
 
             # 获取数据（带行数限制）
             rows = cursor.fetchmany(limit + 1)
+            if rows is None:
+                rows = []
             truncated = len(rows) > limit
             if truncated:
                 rows = rows[:limit]
 
             # 转换为字典列表
-            if self.db_type == "sqlite":
-                rows = [dict(zip(columns, row)) for row in rows]
-            elif self.db_type == "oracle":
-                # oracledb Row 对象需手动转换
-                rows = [dict(zip(columns, [str(v) if v is not None else None for v in row])) for row in rows]
-            else:
-                # mysql (DictCursor), pg (RealDictCursor), mssql (as_dict=True) 已为 dict
-                rows = [dict(row) if not isinstance(row, dict) else row for row in rows]
+            result_rows = []
+            for row in rows:
+                try:
+                    if isinstance(row, dict):
+                        result_rows.append(row)
+                    elif hasattr(row, "_asdict"):
+                        result_rows.append(row._asdict())
+                    elif hasattr(row, "keys") and hasattr(row, "values"):
+                        result_rows.append(dict(zip(row.keys(), row.values())))
+                    elif columns:
+                        result_rows.append(dict(zip(columns, row)))
+                    else:
+                        result_rows.append({"value": str(row)})
+                except Exception as row_err:
+                    logger.warning(f"行转换失败: {row_err}, 原始数据: {str(row)[:100]}")
+                    result_rows.append({"error": str(row_err), "raw": str(row)[:200]})
 
             cursor.close()
             return {
                 "columns": columns,
-                "rows": rows,
-                "row_count": len(rows),
+                "rows": result_rows,
+                "row_count": len(result_rows),
                 "truncated": truncated,
             }
 
         except Exception as e:
-            logger.error(f"查询执行失败: {e}")
+            logger.error(f"查询执行失败 [{self.db_type}]: {e}")
             raise
 
     # ==================== 表结构 ====================
