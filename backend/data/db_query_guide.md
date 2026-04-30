@@ -9,8 +9,9 @@
 
 1. **禁止查系统表**: information_schema, pg_catalog, pg_stat_*, table_rows 一律不准碰
 2. **禁止探索**: 不要先查有哪些表、有多少数据，直接对着业务表写 SQL
-3. **一步到位**: 根据下方映射找到目标表，直接 SELECT，最多 1 次工具调用
-4. **失败就停**: 如果 SQL 报错或返回空，直接告诉用户，不要换表重试
+3. **禁止幻觉工具**: 只有 execute_sql_query / export_csv / search_knowledge_base 三个工具。不要调用 charts/graph/draw 等不存在的工具。数据以 Markdown 表格返回，前端自动渲染图表。
+4. **一步到位**: 根据下方映射找到目标表，直接 SELECT，最多 1 次工具调用
+5. **失败就停**: 如果 SQL 报错或返回空，直接告诉用户，不要换表重试
 
 ---
 
