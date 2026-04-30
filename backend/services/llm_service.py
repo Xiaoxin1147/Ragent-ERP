@@ -10,7 +10,7 @@ from backend.config import settings, get_llm_config
 
 
 class LLMService:
-    """大模型调用服务"""
+    """大模型调用服务（延迟初始化客户端）"""
 
     def __init__(self, provider: str | None = None):
         """初始化 LLM 服务
@@ -20,12 +20,19 @@ class LLMService:
         """
         self.provider = provider or settings.DEFAULT_LLM_PROVIDER
         self.config = get_llm_config(self.provider)
-        self._client = OpenAI(
-            api_key=self.config["api_key"],
-            base_url=self.config["api_base"],
-        )
         self.model = self.config["model"]
-        logger.info(f"LLM 服务初始化完成: provider={self.provider}, model={self.model}")
+        self._client = None  # 延迟初始化
+        logger.info(f"LLM 服务就绪: provider={self.provider}, model={self.model}")
+
+    @property
+    def client(self) -> OpenAI:
+        """延迟创建 OpenAI 客户端"""
+        if self._client is None:
+            self._client = OpenAI(
+                api_key=self.config["api_key"],
+                base_url=self.config["api_base"],
+            )
+        return self._client
 
     def chat(
         self,
@@ -47,7 +54,7 @@ class LLMService:
             流式: generator
         """
         try:
-            response = self._client.chat.completions.create(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=messages,
                 temperature=temperature,

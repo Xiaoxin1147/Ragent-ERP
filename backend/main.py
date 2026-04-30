@@ -32,8 +32,10 @@ async def lifespan(app: FastAPI):
     logger.info(f"   LLM 提供商: {settings.DEFAULT_LLM_PROVIDER}")
     logger.info(f"   模型: {settings.MIMO_MODEL}")
     logger.info(f"   向量数据库: {settings.VECTOR_STORE_PATH}")
+    logger.info(f"   Embedding: {settings.EMBEDDING_PROVIDER}/{settings.EMBEDDING_MODEL}")
+    logger.info(f"   HF 镜像: {__import__('os').getenv('HF_ENDPOINT', '未设置')}")
 
-    # 启动时自动导入 ERP 知识库
+    # 启动时自动导入 ERP 知识库（延迟到后台，失败不阻塞启动）
     _auto_ingest_knowledge()
 
     yield
@@ -42,21 +44,38 @@ async def lifespan(app: FastAPI):
 
 
 def _auto_ingest_knowledge():
-    """启动时自动导入内置 ERP 知识库"""
-    knowledge_dir = Path(__file__).parent / "data" / "erp_knowledge"
-    if not knowledge_dir.exists():
-        logger.warning(f"知识库目录不存在: {knowledge_dir}")
-        return
+    """启动时自动导入内置 ERP 知识库（忽略错误，不阻塞启动）"""
+    import threading
 
-    from backend.services.erp_service import erp_service
+    def _do_ingest():
+        knowledge_dir = Path(__file__).parent / "data" / "erp_knowledge"
+        if not knowledge_dir.exists():
+            logger.warning(f"知识库目录不存在: {knowledge_dir}")
+            return
 
-    try:
-        result = erp_service.import_directory(str(knowledge_dir), module="general")
-        logger.info(f"自动导入知识库完成: {result['total_chunks']} 个文档块")
-        if result["errors"]:
-            logger.warning(f"导入错误: {result['errors']}")
-    except Exception as e:
-        logger.error(f"自动导入知识库失败: {e}")
+        # 检查是否已经导入过（避免重复导入）
+        try:
+            from backend.services.erp_service import erp_service
+            stats = erp_service.get_stats()
+            if stats["total_documents"] > 0:
+                logger.info(f"知识库已有 {stats['total_documents']} 条数据，跳过自动导入")
+                return
+        except Exception:
+            pass  # 首次运行，继续导入
+
+        try:
+            from backend.services.erp_service import erp_service
+            result = erp_service.import_directory(str(knowledge_dir), module="general")
+            logger.info(f"自动导入知识库完成: {result['total_chunks']} 个文档块 (首次运行可能需要下载 Embedding 模型)")
+            if result["errors"]:
+                logger.warning(f"导入错误: {result['errors']}")
+        except Exception as e:
+            logger.warning(f"自动导入知识库未完成（Embedding 模型下载中？）: {e}")
+            logger.info("服务已启动，可以正常访问前端界面。知识库将在模型下载完成后可用。")
+
+    # 使用线程延迟执行，不阻塞 FastAPI 启动
+    t = threading.Thread(target=_do_ingest, daemon=True)
+    t.start()
 
 
 # 创建 FastAPI 应用

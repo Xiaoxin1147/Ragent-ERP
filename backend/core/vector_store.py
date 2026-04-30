@@ -1,6 +1,9 @@
 """
 向量数据库服务
 基于 ChromaDB 实现文档存储与相似度检索
+
+采用手动 Embedding 模式：我们自己计算向量，ChromaDB 只负责存储和搜索。
+这样可以用 TF-IDF 等任意嵌入方式，无需依赖 sentence-transformers。
 """
 
 import uuid
@@ -12,7 +15,6 @@ from chromadb.config import Settings as ChromaSettings
 from loguru import logger
 
 from backend.config import settings
-from backend.core.embeddings import EmbeddingService
 
 
 class VectorStore:
@@ -26,8 +28,16 @@ class VectorStore:
             path=str(self.store_path),
             settings=ChromaSettings(anonymized_telemetry=False),
         )
-        self._embedding_service = EmbeddingService.get_instance()
         self._collection_name = "erp_knowledge"
+        self._embedding_service = None  # 延迟初始化
+
+    @property
+    def embedding_service(self):
+        """延迟加载 Embedding 服务"""
+        if self._embedding_service is None:
+            from backend.core.embeddings import EmbeddingService
+            self._embedding_service = EmbeddingService.get_instance()
+        return self._embedding_service
 
     @property
     def collection(self):
@@ -59,8 +69,12 @@ class VectorStore:
         if not metadatas:
             metadatas = [{} for _ in documents]
 
+        # 手动计算向量
+        embeddings = self.embedding_service.embed_documents(documents)
+
         self.collection.add(
             documents=documents,
+            embeddings=embeddings,
             metadatas=metadatas,
             ids=ids,
         )
@@ -88,8 +102,11 @@ class VectorStore:
         if threshold is None:
             threshold = settings.RAG_SIMILARITY_THRESHOLD
 
+        # 手动计算查询向量
+        query_embedding = self.embedding_service.embed_query(query)
+
         results = self.collection.query(
-            query_texts=[query],
+            query_embeddings=[query_embedding],
             n_results=top_k,
             where=where,
         )
@@ -123,6 +140,10 @@ class VectorStore:
     def clear(self):
         """清空知识库"""
         self._client.delete_collection(self._collection_name)
+        # 清除 TF-IDF 缓存
+        cache_path = Path(self.store_path).parent / "tfidf_cache.pkl"
+        if cache_path.exists():
+            cache_path.unlink()
         logger.warning("知识库已清空")
 
 
