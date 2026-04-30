@@ -329,6 +329,35 @@ async def reload_skill():
     }
 
 
+@router.post("/skill/generate")
+async def generate_skill(request: AgentChatRequest = None):
+    """自动分析已连接的数据库，生成定制化查询指南
+
+    需要先连接数据库，然后调用此接口，LLM 会分析所有表结构并生成查询指南。
+    """
+    from backend.services.schema_analyzer import SchemaAnalyzer
+    from backend.services.skill_parser import invalidate_cache
+
+    try:
+        analyzer = SchemaAnalyzer(
+            provider=request.provider if request else None,
+            api_key=request.api_key if request else None,
+            api_base=request.api_base if request else None,
+            model=request.model if request else None,
+        )
+        result = analyzer.generate_and_save()
+        invalidate_cache()  # Refresh skill cache
+
+        return {
+            "status": "success",
+            "table_count": result["table_count"],
+            "token_usage": result["token_usage"],
+            "saved_path": result["saved_path"],
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"分析失败: {str(e)}")
+
+
 # ============================
 # Agent 智能问答（含工具调用）
 # ============================

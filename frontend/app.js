@@ -295,9 +295,42 @@ async function handleSaveDb() {
     const cfg = readDbForm();
     try {
         const r = await fetch(`${API_BASE}/database/connect`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
-        if (r.ok) { state.dbConfig = cfg; state.dbConnected = true; saveDb(); syncDbBadge(); closeModal('db-modal'); }
+        if (r.ok) {
+            state.dbConfig = cfg; state.dbConnected = true; saveDb(); syncDbBadge(); closeModal('db-modal');
+            // Show generate skill prompt
+            setTimeout(() => {
+                if (confirm('数据库连接成功！是否让 AI 自动分析表结构并生成查询指南？（将消耗少量 Token）')) {
+                    generateSkill();
+                }
+            }, 500);
+        }
         else { const d = await r.json(); els.dbTestMsg.textContent = '❌ ' + (d.detail || '失败'); els.dbTestMsg.className = 'settings-msg err'; }
     } catch (e) { els.dbTestMsg.textContent = '❌ ' + e.message; els.dbTestMsg.className = 'settings-msg err'; }
+}
+
+async function generateSkill() {
+    try {
+        els.settingsMsg.textContent = '⏳ AI 正在分析数据库表结构...'; els.settingsMsg.className = 'settings-msg';
+        const r = await fetch(`${API_BASE}/skill/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                provider: state.currentProvider,
+                api_key: state.apiKey || undefined,
+                api_base: state.apiBase || undefined,
+                model: state.model || undefined,
+            }),
+            signal: AbortSignal.timeout(120000),
+        });
+        const d = await r.json();
+        if (r.ok) {
+            alert(`✅ 查询指南已生成！\n分析了 ${d.table_count} 张表\n消耗 ${d.token_usage?.total_tokens || 0} Token\n\n请重启服务加载新指南`);
+        } else {
+            alert('❌ 生成失败: ' + (d.detail || '未知错误'));
+        }
+    } catch (e) {
+        alert('❌ 生成失败: ' + e.message);
+    }
 }
 async function handleDisconnectDb() {
     await fetch(`${API_BASE}/database/disconnect`, { method: 'DELETE' });
