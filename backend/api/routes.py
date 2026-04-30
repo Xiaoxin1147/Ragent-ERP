@@ -21,6 +21,7 @@ from backend.models.schemas import (
     SourceDocument,
     DBConfigRequest,
     DBStatusResponse,
+    AgentChatRequest,
 )
 from backend.services.rag_service import RAGService
 from backend.services.erp_service import erp_service
@@ -362,7 +363,6 @@ async def generate_skill(request: AgentChatRequest = None):
 # Agent 智能问答（含工具调用）
 # ============================
 
-from backend.models.schemas import AgentChatRequest
 
 @router.post("/agent/chat", response_model=ChatResponse)
 async def agent_chat(request: AgentChatRequest):

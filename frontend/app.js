@@ -141,8 +141,14 @@ function restoreConversation(id) {
     state.conversationId = c.id;
     state.messages = c.messages;
     state.conversationTitle = c.title;
-    renderAllMessages();
+
+    // Re-render all messages
+    els.chatMessages.innerHTML = '';
     els.welcomeScreen.style.display = 'none';
+    c.messages.forEach(m => {
+        addMessage(m.role, m.content, m.meta, false);  // Don't push to state again
+    });
+    els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
     loadHistoryList();
 }
 
@@ -369,8 +375,8 @@ async function sendMessage() {
 // ============================================================
 // Messages
 // ============================================================
-function addMessage(role, content, meta = null) {
-    state.messages.push({ role, content, meta, timestamp: new Date() });
+function addMessage(role, content, meta = null, pushState = true) {
+    if (pushState) state.messages.push({ role, content, meta, timestamp: new Date() });
     const div = document.createElement('div'); div.className = 'message ' + role;
     div.innerHTML = `<div class="message-avatar">${role === 'user' ? '👤' : '🤖'}</div>
         <div class="message-content">
@@ -388,11 +394,6 @@ function addMessage(role, content, meta = null) {
     div.querySelector('.chart-btn')?.addEventListener('click', function () { showChart(JSON.parse(this.dataset.content)); });
 
     els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
-}
-
-function renderAllMessages() {
-    els.chatMessages.innerHTML = '';
-    state.messages.forEach(m => addMessage(m.role, m.content, m.meta));
 }
 
 // ============================================================
