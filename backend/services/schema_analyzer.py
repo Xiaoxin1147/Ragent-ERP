@@ -10,120 +10,117 @@ from backend.services.database_service import get_db_service
 from backend.services.llm_service import LLMService
 
 
-SCHEMA_ANALYSIS_PROMPT = """You are a database schema analyst. Given the following database tables and columns, analyze them and generate a query guide.
-
-## All Tables and Columns:
+SCHEMA_ANALYSIS_PROMPT = """You are a database schema analyst. Given the following database tables and columns, generate TWO things:
 
 {schema_summary}
 
-## Your Task:
+## Task 1: Generate Schema Skill File
 
-1. **Infer business domains**: Group tables by their likely business purpose (sales, purchase, inventory, finance, HR, etc.)
-2. **Identify key tables**: For each domain, identify the main transaction table and its detail table
-3. **Map common fields**: Identify which columns represent dates, amounts, customers, products, etc.
-4. **Generate common SQL queries**: Write 3-5 example queries for the most important business questions
-5. **Note field relationships**: Which columns are foreign keys linking tables
-
-## Output Format (MUST follow exactly):
+Create a complete schema file in this EXACT format for every table:
 
 ```
-### [Domain Name]
-
-**Common questions → Table mapping:**
-→ Main table: `table_name` + Detail: `detail_table_name`
-- Key fields: field1(purpose), field2(purpose), ...
-
-**Example query:**
-```sql
-SELECT ... FROM table_name WHERE ...
+### table_name
+约束: PK,FK
+字段: column1(description), column2(description), ...
 ```
 
----
+Rules:
+- Infer Chinese descriptions from English column names (e.g., "amount" → "金额", "billdate" → "单据日期")
+- Mark primary keys with PK, foreign keys with FK
+- Include ALL columns for ALL tables
+- Reference only ACTUAL table and column names from above
 
-## Important Rules:
-- Use ONLY the actual table and column names provided below
-- If you see patterns like s_*, p_*, i_* prefixes, note them as domain markers
-- If a table has "detail" suffix, note it as a detail table (one-to-many child)
-- Date columns typically contain "date", "time", "billdate"
-- Amount columns typically contain "amount", "total", "money", "price"
-- Customer columns typically contain "trader", "customer", "client"
-- Product columns typically contain "goods", "product", "item", "sku"
+## Task 2: Generate Query Guide
 
-Generate the complete query guide now:"""
+Create a query guide with:
+1. Table prefix → business domain mapping
+2. Common business questions → exact table names
+3. Key fields for each domain
+4. 3-5 SQL query examples using real table/column names
+
+## Output Format:
+
+```json
+{{
+  "schema_skill": "### table1\\n约束: ...\\n字段: ...\\n\\n### table2\\n...",
+  "query_guide": "# Query Guide\\n\\n## Sales\\n..."
+}}
+```
+
+Generate BOTH now. Use ONLY actual table/column names from above."""
 
 
 class SchemaAnalyzer:
-    """Auto-discovers database schema meaning using LLM"""
 
-    def __init__(self, provider: str = None, api_key: str = None, api_base: str = None, model: str = None):
+    def __init__(self, provider=None, api_key=None, api_base=None, model=None):
         self.llm = LLMService(provider=provider, api_key=api_key, api_base=api_base, model=model)
 
     def analyze(self) -> dict:
-        """Analyze connected database and generate query guide + schema"""
         db = get_db_service()
-
-        # 1. Get all tables
         tables = db.get_tables()
         if not tables:
             raise ValueError("Database has no tables")
 
-        # 2. Build schema summary (table name + columns with types)
         schema_lines = []
-        for table_name in tables:
+        for tn in tables:
             try:
-                cols = db.get_table_schema(table_name)
-                col_strs = [f"{c['column']}({c['type']})" for c in cols]
-                schema_lines.append(f"- **{table_name}** ({len(cols)} cols): {', '.join(col_strs)}")
+                cols = db.get_table_schema(tn)
+                schema_lines.append(f"- **{tn}** ({len(cols)} cols): " + ", ".join(f"{c['column']}({c['type']})" for c in cols))
             except Exception:
-                schema_lines.append(f"- **{table_name}**: (unable to read columns)")
+                schema_lines.append(f"- **{tn}**: (unable to read)")
 
-        schema_summary = "\n".join(schema_lines)
+        prompt = SCHEMA_ANALYSIS_PROMPT.format(schema_summary="\n".join(schema_lines))
+        logger.info(f"Analyzing {len(tables)} tables...")
 
-        # 3. Ask LLM to analyze
-        analysis_prompt = SCHEMA_ANALYSIS_PROMPT.format(schema_summary=schema_summary)
+        messages = [{"role": "user", "content": prompt}]
+        content, usage = self.llm.chat(messages=messages, temperature=0.3, max_tokens=8192)
+        logger.info(f"Analysis done: {len(content)} chars, {usage['total_tokens']} tokens")
 
-        logger.info(f"Analyzing {len(tables)} tables with LLM...")
-        messages = [{"role": "user", "content": analysis_prompt}]
+        # Parse JSON response
+        import json, re
+        json_match = re.search(r'\{[\s\S]*"schema_skill"[\s\S]*\}', content)
+        if json_match:
+            try:
+                parsed = json.loads(json_match.group())
+                return {"schema_skill": parsed["schema_skill"], "query_guide": parsed["query_guide"], "table_count": len(tables), "token_usage": usage}
+            except Exception:
+                pass
+        # Fallback: split by markers
+        return {"schema_skill": content, "query_guide": content, "table_count": len(tables), "token_usage": usage}
 
-        content, usage = self.llm.chat(messages=messages, temperature=0.3, max_tokens=4096)
-        logger.info(f"Analysis complete: {len(content)} chars, {usage['total_tokens']} tokens")
-
-        return {
-            "query_guide": content,
-            "table_count": len(tables),
-            "token_usage": usage,
-        }
-
-    def generate_and_save(self, output_dir: str | None = None) -> dict:
-        """Analyze and save query guide to file"""
+    def generate_and_save(self, output_dir=None) -> dict:
         result = self.analyze()
-
-        # Save to data directory
         if output_dir is None:
             output_dir = str(Path(__file__).parent.parent / "data")
-        output_path = Path(output_dir) / "db_query_guide_generated.md"
+        out = Path(output_dir)
 
-        # Add header
-        full_guide = f"""# 数据库查询指南 (自动生成)
+        # Save schema skill
+        schema_path = out / "db_schema_skill.md"
+        schema_path.write_text(f"# Database Schema (Auto-Generated)\n\n{result['schema_skill']}", encoding="utf-8")
 
-> Generated by Schema Analyzer on database with {result['table_count']} tables.
-> Edit this file to refine the mapping.
+        # Save query guide with rules header
+        guide_path = out / "db_query_guide.md"
+        guide_content = f"""# Database Query Guide (Auto-Generated)
+
+> Generated from {result['table_count']} tables. Edit freely.
 
 ---
 
-## ⛔ 铁律
+## Iron Rules
 
-1. 禁止查系统表 (information_schema, pg_*)
-2. 禁止探索，直接查业务表写 SQL
-3. 数据以 Markdown 表格返回，前端自动渲染图表
-4. 失败就停，不要换表重试
+1. FORBIDDEN: information_schema, pg_*, system tables, DISTINCT exploration
+2. Write ONE SQL and execute. No exploring, no checking if tables have data.
+3. Return results as Markdown table (| col1 | col2 |). Frontend auto-renders charts.
+4. Only 3 tools exist: execute_sql_query, export_csv, search_knowledge_base. Do NOT hallucinate charts/graph tools.
+5. If SQL fails, tell user the error and STOP. Do not retry other tables.
 
 ---
 
 {result['query_guide']}
 """
-        output_path.write_text(full_guide, encoding="utf-8")
-        logger.info(f"Query guide saved to {output_path}")
+        guide_path.write_text(guide_content, encoding="utf-8")
 
-        result["saved_path"] = str(output_path)
+        logger.info(f"Skills saved: {schema_path}, {guide_path}")
+        result["saved_schema"] = str(schema_path)
+        result["saved_guide"] = str(guide_path)
         return result

@@ -26,14 +26,11 @@ from backend.services.skill_parser import (
 
 
 def _load_query_guide() -> str:
-    """Load database query guide from skill file (prefer auto-generated)"""
+    """Load database query guide from skill file (auto-generated only)"""
     from pathlib import Path
-    data_dir = Path(__file__).parent.parent / "data"
-    # Try auto-generated guide first
-    for name in ["db_query_guide_generated.md", "db_query_guide.md"]:
-        path = data_dir / name
-        if path.exists():
-            return path.read_text(encoding="utf-8")
+    path = Path(__file__).parent.parent / "data" / "db_query_guide.md"
+    if path.exists():
+        return path.read_text(encoding="utf-8")
     return ""
 
 

@@ -296,40 +296,35 @@ async function handleSaveDb() {
     try {
         const r = await fetch(`${API_BASE}/database/connect`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
         if (r.ok) {
+            const data = await r.json();
             state.dbConfig = cfg; state.dbConnected = true; saveDb(); syncDbBadge(); closeModal('db-modal');
-            // Show generate skill prompt
-            setTimeout(() => {
-                if (confirm('数据库连接成功！是否让 AI 自动分析表结构并生成查询指南？（将消耗少量 Token）')) {
-                    generateSkill();
-                }
-            }, 500);
+            // Auto-generate skills
+            generateSkill(data.table_count);
         }
         else { const d = await r.json(); els.dbTestMsg.textContent = '❌ ' + (d.detail || '失败'); els.dbTestMsg.className = 'settings-msg err'; }
     } catch (e) { els.dbTestMsg.textContent = '❌ ' + e.message; els.dbTestMsg.className = 'settings-msg err'; }
 }
 
-async function generateSkill() {
+async function generateSkill(tableCount) {
+    if (!state.apiKey) return;
     try {
-        els.settingsMsg.textContent = '⏳ AI 正在分析数据库表结构...'; els.settingsMsg.className = 'settings-msg';
         const r = await fetch(`${API_BASE}/skill/generate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 provider: state.currentProvider,
-                api_key: state.apiKey || undefined,
+                api_key: state.apiKey,
                 api_base: state.apiBase || undefined,
                 model: state.model || undefined,
             }),
-            signal: AbortSignal.timeout(120000),
+            signal: AbortSignal.timeout(180000),
         });
         const d = await r.json();
         if (r.ok) {
-            alert(`✅ 查询指南已生成！\n分析了 ${d.table_count} 张表\n消耗 ${d.token_usage?.total_tokens || 0} Token\n\n请重启服务加载新指南`);
-        } else {
-            alert('❌ 生成失败: ' + (d.detail || '未知错误'));
+            console.log(`Skills generated: ${d.table_count} tables, ${d.token_usage?.total_tokens || 0} tokens`);
         }
     } catch (e) {
-        alert('❌ 生成失败: ' + e.message);
+        console.warn('Skill generation failed:', e.message);
     }
 }
 async function handleDisconnectDb() {
