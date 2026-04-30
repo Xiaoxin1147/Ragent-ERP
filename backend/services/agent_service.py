@@ -318,9 +318,11 @@ class AgentService:
 
         messages.append({"role": "user", "content": query})
 
-        tools = [t for t in (ALL_TOOLS if self.db_configured else [RAG_TOOL]) if t["function"]["name"] != "get_database_schema"]
+        # Only expose business query tools (NO schema exploration)
+        tools = [t for t in (ALL_TOOLS if self.db_configured else [RAG_TOOL])
+                 if t["function"]["name"] in ("execute_sql_query", "export_csv", "search_knowledge_base")]
         total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
-        max_iterations = 3
+        max_iterations = 2  # Strict: 1 query + 1 response max
 
         for iteration in range(max_iterations):
             response = self.llm.client.chat.completions.create(
@@ -350,21 +352,40 @@ class AgentService:
 
             # LLM wants to call tools
             if choice.message.tool_calls:
-                messages.append(choice.message)
-                for tool_call in choice.message.tool_calls:
-                    func_name = tool_call.function.name
-                    try:
-                        func_args = json.loads(tool_call.function.arguments)
-                    except json.JSONDecodeError:
-                        func_args = {}
+                tool_call = choice.message.tool_calls[0]  # Only process FIRST tool call
+                func_name = tool_call.function.name
+                try:
+                    func_args = json.loads(tool_call.function.arguments)
+                except json.JSONDecodeError:
+                    func_args = {}
 
-                    logger.info(f"Agent calling tool: {func_name}")
-                    tool_result = self._execute_tool(func_name, func_args)
-                    messages.append({
-                        "role": "tool",
-                        "tool_call_id": tool_call.id,
-                        "content": tool_result,
-                    })
+                logger.info(f"Agent tool: {func_name}")
+                tool_result = self._execute_tool(func_name, func_args)
+
+                # Add tool result to messages for LLM to format response
+                messages.append(choice.message)
+                messages.append({"role": "tool", "tool_call_id": tool_call.id, "content": tool_result})
+
+                # Force LLM to give final answer (no more tools)
+                final_response = self.llm.client.chat.completions.create(
+                    model=self.llm.model,
+                    messages=messages,
+                    temperature=0.3,
+                    max_tokens=1024,
+                )
+                if final_response.usage:
+                    for k in total_usage:
+                        total_usage[k] += getattr(final_response.usage, k, 0) or 0
+
+                answer = final_response.choices[0].message.content or "查询完成，但未能生成摘要。"
+                return ChatResponse(
+                    answer=answer,
+                    conversation_id=conversation_id or "default",
+                    sources=[],
+                    model_used=self.llm.model,
+                    token_usage=total_usage,
+                    response_time_ms=round((time.time() - start_time) * 1000, 2),
+                )
             else:
                 return ChatResponse(
                     answer="Sorry, I cannot process this request. Please try rephrasing.",
