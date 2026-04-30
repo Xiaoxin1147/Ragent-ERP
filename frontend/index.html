@@ -17,10 +17,12 @@
             </div>
 
             <div class="sidebar-section">
-                <div class="section-title">📋 ERP 模块</div>
-                <select id="module-select" class="module-select">
-                    <option value="general">🌐 全部模块</option>
-                </select>
+                <div class="section-title">📄 操作文档</div>
+                <button id="upload-doc-btn" class="btn-settings-trigger">
+                    <span class="model-badge">📤 上传文档</span>
+                    <span class="btn-arrow">PDF/TXT/MD</span>
+                </button>
+                <input type="file" id="doc-file-input" accept=".pdf,.txt,.md,.docx" multiple style="display:none" />
             </div>
 
             <div class="sidebar-section">
@@ -185,6 +187,26 @@
             </div>
             <div class="modal-body">
                 <div id="chart-container" style="width:100%;height:400px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 文档上传弹窗 -->
+    <div class="modal-overlay" id="upload-modal" style="display:none;">
+        <div class="modal-box">
+            <div class="modal-header"><h2>📄 上传操作文档</h2><button class="btn-icon" id="close-upload-modal">✕</button></div>
+            <div class="modal-body">
+                <div class="upload-dropzone" id="upload-dropzone">
+                    <div class="upload-icon">📁</div>
+                    <p>拖拽文档到此处，或点击选择文件</p>
+                    <p class="upload-hint">支持 PDF、TXT、Markdown、Word (.docx)</p>
+                </div>
+                <div id="upload-file-list" class="upload-file-list"></div>
+                <div id="upload-msg" class="settings-msg"></div>
+                <div class="modal-actions">
+                    <button id="start-upload-btn" class="btn-save-settings" disabled>📤 开始上传</button>
+                    <button id="cancel-upload-btn" class="btn-cancel-settings">取消</button>
+                </div>
             </div>
         </div>
     </div>
