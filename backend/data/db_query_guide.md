@@ -5,9 +5,46 @@
 
 ---
 
+## ⛔ 铁律 — 违反即错误
+
+1. **禁止查系统表**: information_schema, pg_catalog, pg_stat_*, table_rows 一律不准碰
+2. **禁止探索**: 不要先查有哪些表、有多少数据，直接对着业务表写 SQL
+3. **一步到位**: 根据下方映射找到目标表，直接 SELECT，最多 1 次工具调用
+4. **失败就停**: 如果 SQL 报错或返回空，直接告诉用户，不要换表重试
+
+---
+
 ## 常见业务问题 → 表映射
 
 ##查询货品相关的记得关联'l_goods'获取货品信息
+
+---
+
+## 📋 最常用 SQL 模板（直接复制使用）
+
+**本月销售额:**
+```sql
+SELECT traderid, SUM(amount) AS total_amount, COUNT(*) AS cnt
+FROM s_deputesale
+WHERE billdate >= '2026-04-01' AND billdate < '2026-05-01'
+GROUP BY traderid ORDER BY total_amount DESC LIMIT 10
+```
+
+**本月采购额:**
+```sql
+SELECT traderid, SUM(amount) AS total_amount, COUNT(*) AS cnt
+FROM p_order
+WHERE billdate >= '2026-04-01' AND billdate < '2026-05-01'
+GROUP BY traderid ORDER BY total_amount DESC LIMIT 10
+```
+
+**库存查询:**
+```sql
+SELECT goodsid, quantity FROM i_goodsstock
+WHERE quantity > 0 ORDER BY quantity DESC LIMIT 20
+```
+
+---
 
 ### 销售相关
 
