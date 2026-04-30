@@ -19,10 +19,19 @@
 ### 销售相关
 
 **问：本月销售情况 / 销售数据**
-→ 查 `s_sale`（销售主表）或 `s_deputesale`（委托销售主表）
-- 两个表都存储销售数据，优先用 s_sale，若无数据再试 s_deputesale
+→ **首选 `s_order`**（销售订单主表），备选 `s_sale`
+- ⚠️ s_deputesale 无数据，不要查它
 - 关键字段: billid, billdate, traderid(客户), amount(金额), billstate
-- 明细表: s_saledetail / s_deputesaledetail (goods, quantity, price)
+- 明细: s_orderdetail (goodsid, quantity, price, amount)
+
+**问：销售排行 / 客户统计**
+→ JOIN s_order + l_trader 获取客户名称
+```sql
+SELECT t.name AS customer_name, SUM(s.amount) AS total, COUNT(*) AS cnt
+FROM s_order s JOIN l_trader t ON s.traderid = t.traderid
+WHERE s.billdate >= '2026-03-01' AND s.billdate < '2026-04-01'
+GROUP BY t.name ORDER BY total DESC LIMIT 10
+```
 
 **问：委托销售**
 → 查 `s_deputesale`（委托销售主表）+ `s_deputesaledetail`
@@ -125,10 +134,10 @@ GROUP BY traderid ORDER BY total_amount DESC LIMIT 10
 
 **本月销售额:**
 ```sql
-SELECT traderid, SUM(amount) AS total_amount, COUNT(*) AS cnt
-FROM s_sale
+SELECT t.name AS customer, SUM(s.amount) AS total, COUNT(*) AS cnt
+FROM s_order s JOIN l_trader t ON s.traderid = t.traderid
 WHERE billdate >= '2026-04-01' AND billdate < '2026-05-01'
-GROUP BY traderid ORDER BY total_amount DESC LIMIT 10
+GROUP BY t.name ORDER BY total DESC LIMIT 10
 ```
 
 **本月采购额:**
