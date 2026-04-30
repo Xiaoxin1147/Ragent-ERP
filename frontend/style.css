@@ -677,6 +677,111 @@ body {
     word-break: break-word;
 }
 
+/* ---- 设置面板 ---- */
+.settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.settings-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-sidebar-title);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-top: 6px;
+}
+
+.label-hint {
+    font-weight: 400;
+    color: var(--text-muted);
+    text-transform: none;
+}
+
+.settings-select,
+.settings-input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+    font-family: var(--font-sans);
+}
+
+.settings-select:focus,
+.settings-input:focus {
+    border-color: var(--primary);
+}
+
+.settings-input::placeholder {
+    color: rgba(255, 255, 255, 0.25);
+    font-size: 12px;
+}
+
+.key-input-wrapper {
+    display: flex;
+    gap: 4px;
+}
+
+.key-input-wrapper .settings-input {
+    flex: 1;
+}
+
+.btn-eye {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: var(--radius-sm);
+    color: var(--text-sidebar);
+    cursor: pointer;
+    padding: 6px 8px;
+    font-size: 14px;
+    transition: background 0.2s;
+    flex-shrink: 0;
+}
+
+.btn-eye:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.btn-save-settings {
+    margin-top: 10px;
+    width: 100%;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    border: none;
+    background: var(--primary);
+    color: white;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-save-settings:hover {
+    background: var(--primary-dark);
+    transform: translateY(-1px);
+}
+
+.settings-msg {
+    font-size: 12px;
+    text-align: center;
+    min-height: 18px;
+    transition: opacity 0.3s;
+}
+
+.settings-msg.ok {
+    color: var(--success);
+}
+
+.settings-msg.err {
+    color: var(--warning);
+}
+
 /* ---- 响应式 ---- */
 @media (max-width: 768px) {
     .sidebar {

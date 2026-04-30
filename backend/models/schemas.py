@@ -37,6 +37,11 @@ class ChatRequest(BaseModel):
         default_factory=list, description="历史对话记录"
     )
     module: Optional[ERPModule] = Field(None, description="指定 ERP 模块，缩小搜索范围")
+    provider: Optional[str] = Field(None, description="LLM 提供商: mimo / openai / deepseek")
+    # 前端可覆盖的凭据（不填则使用 .env 配置）
+    api_key: Optional[str] = Field(None, description="API Key（前端配置）")
+    api_base: Optional[str] = Field(None, description="API 地址（前端配置）")
+    model: Optional[str] = Field(None, description="模型名称（前端配置）")
     stream: bool = Field(False, description="是否使用流式响应")
 
 

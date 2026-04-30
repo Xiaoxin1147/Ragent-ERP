@@ -1,6 +1,7 @@
 """
 LLM 大模型服务
 支持 MiMo / OpenAI / DeepSeek 多提供商切换
+支持从前端传入 API Key / Base / Model 覆盖 .env 配置
 """
 
 from loguru import logger
@@ -10,18 +11,37 @@ from backend.config import settings, get_llm_config
 
 
 class LLMService:
-    """大模型调用服务（延迟初始化客户端）"""
+    """大模型调用服务"""
 
-    def __init__(self, provider: str | None = None):
+    def __init__(
+        self,
+        provider: str | None = None,
+        api_key: str | None = None,
+        api_base: str | None = None,
+        model: str | None = None,
+    ):
         """初始化 LLM 服务
 
         Args:
-            provider: LLM 提供商，默认从配置读取
+            provider: LLM 提供商 (mimo/openai/deepseek)，默认从配置读取
+            api_key:  覆盖 .env 中的 API Key（前端配置）
+            api_base: 覆盖 .env 中的 API 地址（前端配置）
+            model:    覆盖 .env 中的模型名（前端配置）
         """
         self.provider = provider or settings.DEFAULT_LLM_PROVIDER
-        self.config = get_llm_config(self.provider)
-        self.model = self.config["model"]
-        self._client = None  # 延迟初始化
+        self._base_config = get_llm_config(self.provider)
+
+        # 运行时覆盖（优先使用）
+        self._override_key = api_key
+        self._override_base = api_base
+        self._override_model = model
+
+        # 最终使用的值
+        self.api_key = api_key or self._base_config["api_key"]
+        self.api_base = api_base or self._base_config["api_base"]
+        self.model = model or self._base_config["model"]
+
+        self._client = None
         logger.info(f"LLM 服务就绪: provider={self.provider}, model={self.model}")
 
     @property
@@ -29,8 +49,8 @@ class LLMService:
         """延迟创建 OpenAI 客户端"""
         if self._client is None:
             self._client = OpenAI(
-                api_key=self.config["api_key"],
-                base_url=self.config["api_base"],
+                api_key=self.api_key,
+                base_url=self.api_base,
             )
         return self._client
 
@@ -41,18 +61,7 @@ class LLMService:
         max_tokens: int = 2048,
         stream: bool = False,
     ):
-        """调用大模型进行对话
-
-        Args:
-            messages: 消息列表 [{"role": "system", "content": "..."}, ...]
-            temperature: 采样温度
-            max_tokens: 最大输出 Token 数
-            stream: 是否流式输出
-
-        Returns:
-            非流式: (content, usage_dict)
-            流式: generator
-        """
+        """调用大模型进行对话"""
         try:
             response = self.client.chat.completions.create(
                 model=self.model,
@@ -91,15 +100,3 @@ class LLMService:
             return "连接成功" in content
         except Exception:
             return False
-
-
-# LLM 服务工厂
-_llm_instances: dict[str, LLMService] = {}
-
-
-def get_llm_service(provider: str | None = None) -> LLMService:
-    """获取 LLM 服务实例（带缓存）"""
-    key = provider or settings.DEFAULT_LLM_PROVIDER
-    if key not in _llm_instances:
-        _llm_instances[key] = LLMService(provider)
-    return _llm_instances[key]

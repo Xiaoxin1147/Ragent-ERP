@@ -27,6 +27,36 @@
             </div>
 
             <div class="sidebar-section">
+                <div class="section-title">🧠 AI 模型设置</div>
+                <div class="settings-form">
+                    <label class="settings-label">模型提供商</label>
+                    <select id="provider-select" class="settings-select">
+                        <option value="mimo">🚀 MiMo (小米)</option>
+                        <option value="deepseek">🔍 DeepSeek</option>
+                        <option value="openai">🤖 OpenAI</option>
+                    </select>
+
+                    <label class="settings-label">API Key</label>
+                    <div class="key-input-wrapper">
+                        <input type="password" id="api-key-input" class="settings-input"
+                               placeholder="输入 API Key..." autocomplete="off" />
+                        <button type="button" id="toggle-key-btn" class="btn-eye" title="显示/隐藏">👁️</button>
+                    </div>
+
+                    <label class="settings-label">API 地址 <span class="label-hint">(可选)</span></label>
+                    <input type="text" id="api-base-input" class="settings-input"
+                           placeholder="默认地址..." />
+
+                    <label class="settings-label">模型名称 <span class="label-hint">(可选)</span></label>
+                    <input type="text" id="model-input" class="settings-input"
+                           placeholder="默认模型..." />
+
+                    <button id="save-settings-btn" class="btn-save-settings">💾 保存设置</button>
+                    <div id="settings-msg" class="settings-msg"></div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
                 <div class="section-title">💡 快捷提问</div>
                 <div class="quick-questions">
                     <button class="quick-question">如何新增一张销售订单？</button>
@@ -53,7 +83,7 @@
             <header class="chat-header">
                 <button class="btn-icon mobile-only" onclick="toggleSidebar()">☰</button>
                 <h1>ERP 智能问答助手</h1>
-                <span class="header-subtitle">— 基于 MiMo 大模型的 RAG 知识问答系统</span>
+                <span class="header-subtitle" id="header-model">— MiMo | RAG 知识问答</span>
             </header>
 
             <!-- 消息列表 -->

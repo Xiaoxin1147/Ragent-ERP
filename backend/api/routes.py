@@ -20,7 +20,7 @@ from backend.models.schemas import (
     ERPModule,
     SourceDocument,
 )
-from backend.services.rag_service import rag_service
+from backend.services.rag_service import RAGService
 from backend.services.erp_service import erp_service
 
 router = APIRouter(prefix="/api/v1", tags=["ERP AI Assistant"])
@@ -60,7 +60,16 @@ async def chat(request: ChatRequest):
     try:
         conversation_id = request.conversation_id or str(uuid.uuid4())
 
-        response = await rag_service.answer(
+        # 根据请求参数创建 RAG 服务（前端可覆盖 api_key/api_base/model）
+        from backend.services.rag_service import RAGService
+        current_rag = RAGService(
+            provider=request.provider or settings.DEFAULT_LLM_PROVIDER,
+            api_key=request.api_key,
+            api_base=request.api_base,
+            model=request.model,
+        )
+
+        response = await current_rag.answer(
             query=request.query,
             history=request.history,
             conversation_id=conversation_id,
@@ -79,15 +88,19 @@ async def chat(request: ChatRequest):
 
 @router.post("/chat/stream")
 async def chat_stream(request: ChatRequest):
-    """AI 问答接口（流式）
-
-    流式返回 AI 回答内容，适合长文本生成场景。
-    """
+    """AI 问答接口（流式）"""
+    from backend.services.rag_service import RAGService
+    current_rag = RAGService(
+        provider=request.provider or settings.DEFAULT_LLM_PROVIDER,
+        api_key=request.api_key,
+        api_base=request.api_base,
+        model=request.model,
+    )
     conversation_id = request.conversation_id or str(uuid.uuid4())
 
     async def generate():
         try:
-            async for chunk in rag_service.answer_stream(
+            async for chunk in current_rag.answer_stream(
                 query=request.query,
                 history=request.history,
                 conversation_id=conversation_id,
