@@ -352,21 +352,24 @@ class AgentService:
 
             # LLM wants to call tools
             if choice.message.tool_calls:
-                tool_call = choice.message.tool_calls[0]  # Only process FIRST tool call
-                func_name = tool_call.function.name
+                # Only process FIRST tool call, strip the rest
+                first_call = choice.message.tool_calls[0]
+                func_name = first_call.function.name
                 try:
-                    func_args = json.loads(tool_call.function.arguments)
+                    func_args = json.loads(first_call.function.arguments)
                 except json.JSONDecodeError:
                     func_args = {}
 
                 logger.info(f"Agent tool: {func_name}")
                 tool_result = self._execute_tool(func_name, func_args)
 
-                # Add tool result to messages for LLM to format response
-                messages.append(choice.message)
-                messages.append({"role": "tool", "tool_call_id": tool_call.id, "content": tool_result})
+                # Build messages with only the first tool call
+                slim_msg = choice.message.model_copy()
+                slim_msg.tool_calls = [first_call]
+                messages.append(slim_msg)
+                messages.append({"role": "tool", "tool_call_id": first_call.id, "content": tool_result})
 
-                # Force LLM to give final answer (no more tools)
+                # Force LLM to give final answer
                 final_response = self.llm.client.chat.completions.create(
                     model=self.llm.model,
                     messages=messages,
