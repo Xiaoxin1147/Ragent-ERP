@@ -1,4 +1,4 @@
-// ============================================
+﻿// ============================================
 // ERP AI Assistant - Full Frontend Logic
 // Features: Model/DB config, Agent mode, Chart rendering, Conversation history
 // ============================================
@@ -13,7 +13,7 @@ const state = {
     currentProvider: 'mimo', apiKey: '', apiBase: '', model: '',
     dbConfig: null, dbConnected: false, agentMode: true,
     isStreaming: false, providers: [], modules: [],
-    conversationTitle: '新对话',
+    conversationTitle: '鏂板璇?,
 };
 
 // DOM refs
@@ -43,8 +43,8 @@ const els = {
 };
 
 const P = {
-    names: { mimo: 'MiMo (小米)', deepseek: 'DeepSeek', openai: 'OpenAI' },
-    icons: { mimo: '🚀', deepseek: '🔍', openai: '🤖' },
+    names: { mimo: 'MiMo (灏忕背)', deepseek: 'DeepSeek', openai: 'OpenAI' },
+    icons: { mimo: '馃殌', deepseek: '馃攳', openai: '馃' },
     defaults: {
         mimo: { base: 'https://api.xiaomimimo.com/v1', model: 'mimo-v2.5-pro' },
         deepseek: { base: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
@@ -110,29 +110,28 @@ function loadHistoryList() {
     const convs = loadHistory();
     const list = els.historyList;
     if (convs.length === 0) {
-        list.innerHTML = '<div class="history-empty">暂无历史记录</div>';
+        list.innerHTML = '<div class="history-empty">鏆傛棤鍘嗗彶璁板綍</div>';
         return;
     }
     list.innerHTML = convs.slice(0, 10).map(c => `
         <div class="history-item ${c.id === state.conversationId ? 'active' : ''}" data-id="${c.id}">
-            <span class="history-title">${escapeHtml(c.title) || '新对话'}</span>
+            <span class="history-title">${escapeHtml(c.title) || '鏂板璇?}</span>
             <span class="history-time">${timeAgo(c.updatedAt)}</span>
-            <button class="history-del" data-del="${c.id}">✕</button>
+            <button class="history-del" data-del="${c.id}">鉁?/button>
         </div>`).join('');
-    // Click to restore
-    list.querySelectorAll('.history-item').forEach(el => {
-        el.addEventListener('click', e => {
-            if (e.target.classList.contains('history-del')) return;
-            restoreConversation(el.dataset.id);
-        });
-    });
-    list.querySelectorAll('.history-del').forEach(el => {
-        el.addEventListener('click', e => {
-            e.stopPropagation();
-            deleteConversation(el.dataset.del);
-        });
-    });
 }
+
+// Event delegation for history list
+els.historyList.addEventListener('click', e => {
+    const delBtn = e.target.closest('.history-del');
+    const item = e.target.closest('.history-item');
+    if (delBtn) {
+        e.stopPropagation();
+        deleteConversation(delBtn.dataset.del);
+    } else if (item) {
+        restoreConversation(item.dataset.id);
+    }
+});
 
 function restoreConversation(id) {
     const convs = loadHistory();
@@ -166,7 +165,7 @@ function newConversation() {
     saveHistory();
     state.messages = [];
     state.conversationId = genUUID();
-    state.conversationTitle = '新对话';
+    state.conversationTitle = '鏂板璇?;
     els.chatMessages.innerHTML = '';
     els.welcomeScreen.style.display = 'flex';
     loadHistoryList();
@@ -177,7 +176,7 @@ function newConversation() {
 // ============================================================
 async function checkHealth() {
     try { await fetch(`${API_BASE}/health`); els.statusIndicator.className = 'status-dot online'; updateStatusBar(); }
-    catch (e) { els.statusIndicator.className = 'status-dot offline'; els.statusText.textContent = '离线'; }
+    catch (e) { els.statusIndicator.className = 'status-dot offline'; els.statusText.textContent = '绂荤嚎'; }
 }
 async function checkDbStatus() {
     try { const r = await fetch(`${API_BASE}/database/status`); const d = await r.json(); state.dbConnected = d.connected; if (d.connected && !state.dbConfig) state.dbConfig = { db_type: d.db_type }; }
@@ -185,11 +184,11 @@ async function checkDbStatus() {
     syncDbBadge();
 }
 async function loadModules() {
-    try { const r = await fetch(`${API_BASE}/modules`); const data = await r.json(); const sel = els.moduleSelect; sel.innerHTML = '<option value="general">🌐 全部模块</option>'; data.modules.forEach(m => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; sel.appendChild(o); }); }
+    try { const r = await fetch(`${API_BASE}/modules`); const data = await r.json(); const sel = els.moduleSelect; sel.innerHTML = '<option value="general">馃寪 鍏ㄩ儴妯″潡</option>'; data.modules.forEach(m => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; sel.appendChild(o); }); }
     catch (e) { }
 }
 async function loadProviders() { try { const r = await fetch(`${API_BASE}/providers`); state.providers = (await r.json()).providers; } catch (e) { } }
-async function loadKnowledgeStats() { try { const r = await fetch(`${API_BASE}/knowledge/stats`); els.knowledgeCount.textContent = '知识库: ' + (await r.json()).total_documents + ' 条数据'; } catch (e) { els.knowledgeCount.textContent = '知识库: 未连接'; } }
+async function loadKnowledgeStats() { try { const r = await fetch(`${API_BASE}/knowledge/stats`); els.knowledgeCount.textContent = '鐭ヨ瘑搴? ' + (await r.json()).total_documents + ' 鏉℃暟鎹?; } catch (e) { els.knowledgeCount.textContent = '鐭ヨ瘑搴? 鏈繛鎺?; } }
 
 // ============================================================
 // UI Sync
@@ -209,14 +208,14 @@ function syncDbUI() {
     toggleDbFields(); syncDbBadge();
 }
 function syncDbBadge() {
-    const m = { mysql: '🐬 MySQL', postgresql: '🐘 PG', sqlserver: '🪟 MSSQL', oracle: '🔴 Oracle', sqlite: '📦 SQLite' };
-    els.dbStatusBadge.textContent = state.dbConnected ? ('🟢 ' + (m[state.dbConfig?.db_type] || '已连接')) : '🔴 未连接';
+    const m = { mysql: '馃惉 MySQL', postgresql: '馃悩 PG', sqlserver: '馃獰 MSSQL', oracle: '馃敶 Oracle', sqlite: '馃摝 SQLite' };
+    els.dbStatusBadge.textContent = state.dbConnected ? ('馃煝 ' + (m[state.dbConfig?.db_type] || '宸茶繛鎺?)) : '馃敶 鏈繛鎺?;
 }
 function updateStatusBar() {
     const icon = P.icons[state.currentProvider] || '', name = P.names[state.currentProvider] || state.currentProvider;
-    els.statusText.textContent = '在线 | ' + icon + ' ' + name;
+    els.statusText.textContent = '鍦ㄧ嚎 | ' + icon + ' ' + name;
 }
-function updateHeaderModel() { els.headerModel.textContent = '— ' + (P.names[state.currentProvider] || state.currentProvider) + ' | RAG'; }
+function updateHeaderModel() { els.headerModel.textContent = '鈥?' + (P.names[state.currentProvider] || state.currentProvider) + ' | RAG'; }
 
 // ============================================================
 // Events
@@ -230,10 +229,10 @@ function bindEvents() {
     els.providerSelect.onchange = () => { const d = P.defaults[els.providerSelect.value]; if (d && !els.apiBaseInput.dataset.edited) els.apiBaseInput.value = d.base; if (d && !els.modelInput.dataset.edited) els.modelInput.value = d.model; };
     els.apiBaseInput.oninput = () => els.apiBaseInput.dataset.edited = '1';
     els.modelInput.oninput = () => els.modelInput.dataset.edited = '1';
-    els.toggleKeyBtn.onclick = () => { const inp = els.apiKeyInput; inp.type = inp.type === 'password' ? 'text' : 'password'; els.toggleKeyBtn.textContent = inp.type === 'password' ? '👁️' : '🙈'; };
+    els.toggleKeyBtn.onclick = () => { const inp = els.apiKeyInput; inp.type = inp.type === 'password' ? 'text' : 'password'; els.toggleKeyBtn.textContent = inp.type === 'password' ? '馃憗锔? : '馃檲'; };
     els.saveSettingsBtn.onclick = () => {
         state.currentProvider = els.providerSelect.value; state.apiKey = els.apiKeyInput.value.trim(); state.apiBase = els.apiBaseInput.value.trim(); state.model = els.modelInput.value.trim();
-        if (!state.apiKey) { els.settingsMsg.textContent = '⚠️ 请输入 API Key'; els.settingsMsg.className = 'settings-msg err'; return; }
+        if (!state.apiKey) { els.settingsMsg.textContent = '鈿狅笍 璇疯緭鍏?API Key'; els.settingsMsg.className = 'settings-msg err'; return; }
         saveModel(); syncAllUI(); closeModal('settings-modal');
     };
 
@@ -259,7 +258,6 @@ function bindEvents() {
     els.moduleSelect.onchange = e => { state.currentModule = e.target.value; };
     els.toggleSidebarBtn.onclick = () => els.sidebar.classList.toggle('collapsed');
     els.closeSourcePanel.onclick = () => { els.sourcePanel.style.display = 'none'; };
-    document.querySelectorAll('.quick-question').forEach(b => { b.onclick = () => { els.userInput.value = b.textContent.trim(); sendMessage(); }; });
 
     // Chart
     els.closeChartModal.onclick = () => closeModal('chart-modal');
@@ -288,14 +286,14 @@ function readDbForm() {
 }
 async function handleTestDb() {
     const cfg = readDbForm();
-    els.dbTestMsg.textContent = '⏳ 测试中...'; els.dbTestMsg.className = 'settings-msg';
+    els.dbTestMsg.textContent = '鈴?娴嬭瘯涓?..'; els.dbTestMsg.className = 'settings-msg';
     try {
         const r = await fetch(`${API_BASE}/database/connect`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
         const d = await r.json();
-        els.dbTestMsg.textContent = r.ok ? ('✅ 连接成功！发现 ' + d.table_count + ' 张表') : ('❌ ' + (d.detail || '失败'));
+        els.dbTestMsg.textContent = r.ok ? ('鉁?杩炴帴鎴愬姛锛佸彂鐜?' + d.table_count + ' 寮犺〃') : ('鉂?' + (d.detail || '澶辫触'));
         els.dbTestMsg.className = 'settings-msg ' + (r.ok ? 'ok' : 'err');
         if (r.ok) { state.dbConfig = cfg; state.dbConnected = true; saveDb(); syncDbBadge(); }
-    } catch (e) { els.dbTestMsg.textContent = '❌ ' + e.message; els.dbTestMsg.className = 'settings-msg err'; }
+    } catch (e) { els.dbTestMsg.textContent = '鉂?' + e.message; els.dbTestMsg.className = 'settings-msg err'; }
 }
 async function handleSaveDb() {
     const cfg = readDbForm();
@@ -307,8 +305,8 @@ async function handleSaveDb() {
             // Auto-generate skills
             generateSkill(data.table_count);
         }
-        else { const d = await r.json(); els.dbTestMsg.textContent = '❌ ' + (d.detail || '失败'); els.dbTestMsg.className = 'settings-msg err'; }
-    } catch (e) { els.dbTestMsg.textContent = '❌ ' + e.message; els.dbTestMsg.className = 'settings-msg err'; }
+        else { const d = await r.json(); els.dbTestMsg.textContent = '鉂?' + (d.detail || '澶辫触'); els.dbTestMsg.className = 'settings-msg err'; }
+    } catch (e) { els.dbTestMsg.textContent = '鉂?' + e.message; els.dbTestMsg.className = 'settings-msg err'; }
 }
 
 async function generateSkill(tableCount) {
@@ -344,7 +342,7 @@ async function handleDisconnectDb() {
 async function sendMessage() {
     const query = els.userInput.value.trim();
     if (!query || state.isStreaming) return;
-    if (!state.apiKey) { openModal('settings-modal'); els.settingsMsg.textContent = '⚠️ 请先配置 API Key'; els.settingsMsg.className = 'settings-msg err'; return; }
+    if (!state.apiKey) { openModal('settings-modal'); els.settingsMsg.textContent = '鈿狅笍 璇峰厛閰嶇疆 API Key'; els.settingsMsg.className = 'settings-msg err'; return; }
 
     els.welcomeScreen.style.display = 'none';
     addMessage('user', query);
@@ -359,14 +357,14 @@ async function sendMessage() {
         if (useAgent && state.dbConfig) { body.use_agent = true; body.db_config = state.dbConfig; }
 
         const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
-        if (!res.ok) { const err = await res.json(); throw new Error(err.detail || '请求失败'); }
+        if (!res.ok) { const err = await res.json(); throw new Error(err.detail || '璇锋眰澶辫触'); }
         const data = await res.json();
         hideTyping();
         addMessage('assistant', data.answer, { model: data.model_used, tokens: data.token_usage?.total_tokens || 0, time: data.response_time_ms, sources: data.sources || [] });
         saveHistory(); loadHistoryList();
     } catch (error) {
         hideTyping();
-        addMessage('assistant', '❌ ' + error.message + '\n\n请检查配置是否正确。');
+        addMessage('assistant', '鉂?' + error.message + '\n\n璇锋鏌ラ厤缃槸鍚︽纭€?);
     } finally {
         state.isStreaming = false; els.sendBtn.disabled = false; els.userInput.focus();
     }
@@ -378,13 +376,13 @@ async function sendMessage() {
 function addMessage(role, content, meta = null, pushState = true) {
     if (pushState) state.messages.push({ role, content, meta, timestamp: new Date() });
     const div = document.createElement('div'); div.className = 'message ' + role;
-    div.innerHTML = `<div class="message-avatar">${role === 'user' ? '👤' : '🤖'}</div>
+    div.innerHTML = `<div class="message-avatar">${role === 'user' ? '馃懁' : '馃'}</div>
         <div class="message-content">
             <div class="message-bubble">${renderMd(content)}</div>
             ${role === 'assistant' && meta ? `<div class="message-meta">
-                <span>模型: ${escapeHtml(meta.model || '')}</span> <span>${Math.round(meta.time || 0)}ms</span> <span>${meta.tokens || 0} Token</span>
-                ${meta.sources?.length ? `<button class="source-btn" data-sources='${escapeHtml(JSON.stringify(meta.sources))}'>📚 来源(${meta.sources.length})</button>` : ''}
-                ${hasTabularData(content) ? `<button class="chart-btn" data-content='${escapeHtml(JSON.stringify(parseTable(content)))}'>📊 图表</button>` : ''}
+                <span>妯″瀷: ${escapeHtml(meta.model || '')}</span> <span>${Math.round(meta.time || 0)}ms</span> <span>${meta.tokens || 0} Token</span>
+                ${meta.sources?.length ? `<button class="source-btn" data-sources='${escapeHtml(JSON.stringify(meta.sources))}'>馃摎 鏉ユ簮(${meta.sources.length})</button>` : ''}
+                ${hasTabularData(content) ? `<button class="chart-btn" data-content='${escapeHtml(JSON.stringify(parseTable(content)))}'>馃搳 鍥捐〃</button>` : ''}
             </div>` : ''}
         </div>`;
     els.chatMessages.appendChild(div);
@@ -518,7 +516,7 @@ els.closeChartModal.addEventListener('click', () => {
 // Sources
 // ============================================================
 function showSources(sources) {
-    els.sourceContent.innerHTML = '<h4>📚 参考知识来源</h4>' + sources.map((s, i) => `<div class="source-item"><div class="source-header"><span class="source-label">#${i + 1}</span><span class="source-name">${escapeHtml(s.source)}</span><span class="source-score">相关度: ${(s.score * 100).toFixed(1)}%</span></div><div class="source-text">${escapeHtml(s.content)}</div></div>`).join('');
+    els.sourceContent.innerHTML = '<h4>馃摎 鍙傝€冪煡璇嗘潵婧?/h4>' + sources.map((s, i) => `<div class="source-item"><div class="source-header"><span class="source-label">#${i + 1}</span><span class="source-name">${escapeHtml(s.source)}</span><span class="source-score">鐩稿叧搴? ${(s.score * 100).toFixed(1)}%</span></div><div class="source-text">${escapeHtml(s.content)}</div></div>`).join('');
     els.sourcePanel.style.display = 'flex';
 }
 
@@ -544,9 +542,10 @@ function autoResizeTextarea() { const ta = els.userInput; ta.style.height = 'aut
 
 function timeAgo(ts) {
     const diff = Date.now() - ts, mins = Math.floor(diff / 60000);
-    if (mins < 1) return '刚刚'; if (mins < 60) return mins + '分钟前';
-    const hrs = Math.floor(mins / 60); if (hrs < 24) return hrs + '小时前';
-    return Math.floor(hrs / 24) + '天前';
+    if (mins < 1) return '鍒氬垰'; if (mins < 60) return mins + '鍒嗛挓鍓?;
+    const hrs = Math.floor(mins / 60); if (hrs < 24) return hrs + '灏忔椂鍓?;
+    return Math.floor(hrs / 24) + '澶╁墠';
 }
 
 document.addEventListener('DOMContentLoaded', init);
+
