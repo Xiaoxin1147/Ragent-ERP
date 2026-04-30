@@ -25,6 +25,15 @@ from backend.services.skill_parser import (
 )
 
 
+def _load_query_guide() -> str:
+    """加载数据库查询指南 skill"""
+    from pathlib import Path
+    guide_path = Path(__file__).parent.parent / "data" / "db_query_guide.md"
+    if guide_path.exists():
+        return guide_path.read_text(encoding="utf-8")
+    return ""
+
+
 # ============================================================
 # Agent System Prompt
 # ============================================================
@@ -60,11 +69,9 @@ AGENT_SYSTEM_PROMPT = """你是小Ｅ，一个专业的 ERP 智能助手，具�
 
 【SQL 编写规范】
 - 只写 SELECT 查询
-- 日期条件格式: '2026-04-01'
-- 金额相关字段通常包含: amount, total, price, money 等
-- 时间字段通常包含: billdate, created, time, date 等
-- 限制返回行数，默认不超过 50 行
-- 字段名和表名严格使用 Schema 中定义的真实名称"""
+- ⚠️ 日期必须用 'yyyy-mm-dd' 格式: 用户说"3月"→ WHERE billdate >= '2026-03-01' AND billdate < '2026-04-01'
+- Schema 中已列出所有字段，无需查询 information_schema
+- 直接查业务表，不要先检查是否有数据
 
 
 # ============================================================
@@ -155,7 +162,7 @@ ALL_TOOLS = TOOLS + [RAG_TOOL]
 # ============================================================
 
 class AgentService:
-    """AI Agent 服务，支持工具调用"""
+    """AI Agent service with tool calling support"""
 
     def __init__(
         self,
@@ -307,14 +314,17 @@ class AgentService:
         import time
         start_time = time.time()
 
-        # 加载 skill schema
-        skill_text = get_skill_schema_text(max_tables=60)
-        skill_tables = get_skill_tables()
+        # 加载 skill schema + 查询指南
+        skill_text = get_skill_schema_text(max_tables=80)
+        query_guide = _load_query_guide()
 
         # 构建系统 prompt
         system_prompt = AGENT_SYSTEM_PROMPT.format(skill_schema=skill_text)
 
+        # 追加上下文
         messages = [{"role": "system", "content": system_prompt}]
+        if query_guide:
+            messages.append({"role": "system", "content": query_guide})
 
         # 历史对话
         if history:

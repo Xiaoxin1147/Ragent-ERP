@@ -488,6 +488,7 @@ async function sendMessage() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
+            signal: AbortSignal.timeout(120000),  // 2分钟超时
         });
 
         if (!res.ok) {
