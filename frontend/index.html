@@ -27,33 +27,11 @@
             </div>
 
             <div class="sidebar-section">
-                <div class="section-title">🧠 AI 模型设置</div>
-                <div class="settings-form">
-                    <label class="settings-label">模型提供商</label>
-                    <select id="provider-select" class="settings-select">
-                        <option value="mimo">🚀 MiMo (小米)</option>
-                        <option value="deepseek">🔍 DeepSeek</option>
-                        <option value="openai">🤖 OpenAI</option>
-                    </select>
-
-                    <label class="settings-label">API Key</label>
-                    <div class="key-input-wrapper">
-                        <input type="password" id="api-key-input" class="settings-input"
-                               placeholder="输入 API Key..." autocomplete="off" />
-                        <button type="button" id="toggle-key-btn" class="btn-eye" title="显示/隐藏">👁️</button>
-                    </div>
-
-                    <label class="settings-label">API 地址 <span class="label-hint">(可选)</span></label>
-                    <input type="text" id="api-base-input" class="settings-input"
-                           placeholder="默认地址..." />
-
-                    <label class="settings-label">模型名称 <span class="label-hint">(可选)</span></label>
-                    <input type="text" id="model-input" class="settings-input"
-                           placeholder="默认模型..." />
-
-                    <button id="save-settings-btn" class="btn-save-settings">💾 保存设置</button>
-                    <div id="settings-msg" class="settings-msg"></div>
-                </div>
+                <div class="section-title">🧠 模型设置</div>
+                <button id="open-settings-btn" class="btn-settings-trigger">
+                    <span id="current-model-badge" class="model-badge">🚀 MiMo</span>
+                    <span class="btn-arrow">⚙️ 配置</span>
+                </button>
             </div>
 
             <div class="sidebar-section">
@@ -79,16 +57,13 @@
 
         <!-- 主聊天区域 -->
         <main class="chat-area">
-            <!-- 顶部栏 -->
             <header class="chat-header">
                 <button class="btn-icon mobile-only" onclick="toggleSidebar()">☰</button>
                 <h1>ERP 智能问答助手</h1>
                 <span class="header-subtitle" id="header-model">— MiMo | RAG 知识问答</span>
             </header>
 
-            <!-- 消息列表 -->
             <div class="chat-messages" id="chat-messages">
-                <!-- 欢迎界面 -->
                 <div class="welcome-screen" id="welcome-screen">
                     <div class="welcome-icon">🤖</div>
                     <h2>你好！我是小Ｅ，你的 ERP 智能助手</h2>
@@ -102,7 +77,6 @@
                     </div>
                 </div>
 
-                <!-- 打字动画 -->
                 <div class="typing-indicator" id="typing-indicator" style="display:none;">
                     <div class="message-avatar">🤖</div>
                     <div class="typing-dots">
@@ -111,15 +85,9 @@
                 </div>
             </div>
 
-            <!-- 输入区域 -->
             <div class="chat-input-area">
                 <div class="input-wrapper">
-                    <textarea
-                        id="user-input"
-                        placeholder="请输入你的 ERP 相关问题..."
-                        rows="1"
-                        maxlength="5000"
-                    ></textarea>
+                    <textarea id="user-input" placeholder="请输入你的 ERP 相关问题..." rows="1" maxlength="5000"></textarea>
                     <button class="btn-send" id="send-btn" title="发送 (Enter)">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M22 2L11 13"/>
@@ -139,6 +107,45 @@
             </div>
             <div class="source-panel-content" id="source-content"></div>
         </aside>
+    </div>
+
+    <!-- ========== 模型设置弹窗 ========== -->
+    <div class="modal-overlay" id="settings-modal" style="display:none;">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h2>🧠 AI 模型设置</h2>
+                <button class="btn-icon" id="close-settings-modal">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="settings-form">
+                    <label class="settings-label">模型提供商</label>
+                    <select id="provider-select" class="settings-select">
+                        <option value="mimo">🚀 MiMo (小米)</option>
+                        <option value="deepseek">🔍 DeepSeek</option>
+                        <option value="openai">🤖 OpenAI</option>
+                    </select>
+
+                    <label class="settings-label">API Key <span class="label-required">*</span></label>
+                    <div class="key-input-wrapper">
+                        <input type="password" id="api-key-input" class="settings-input"
+                               placeholder="sk-xxxxxxxx..." autocomplete="off" />
+                        <button type="button" id="toggle-key-btn" class="btn-eye" title="显示/隐藏">👁️</button>
+                    </div>
+
+                    <label class="settings-label">API 地址 <span class="label-hint">(自动填充，可修改)</span></label>
+                    <input type="text" id="api-base-input" class="settings-input" placeholder="https://..." />
+
+                    <label class="settings-label">模型名称 <span class="label-hint">(自动填充，可修改)</span></label>
+                    <input type="text" id="model-input" class="settings-input" placeholder="模型名称..." />
+
+                    <div class="modal-actions">
+                        <button id="save-settings-btn" class="btn-save-settings">💾 保存并应用</button>
+                        <button id="cancel-settings-btn" class="btn-cancel-settings">取消</button>
+                    </div>
+                    <div id="settings-msg" class="settings-msg"></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script src="app.js"></script>

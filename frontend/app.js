@@ -1,17 +1,15 @@
 // ============================================
 // ERP 智能问答客服 — 前端交互逻辑
-// 支持在页面内直接配置 API Key 和模型
+// 模型设置通过弹窗配置，Key 存 localStorage
 // ============================================
 
 const API_BASE = '/api/v1';
 
-// 状态管理
 const state = {
     conversationId: null,
     messages: [],
     currentModule: 'general',
     currentProvider: 'mimo',
-    // 用户配置（存 localStorage）
     apiKey: '',
     apiBase: '',
     model: '',
@@ -20,13 +18,18 @@ const state = {
     modules: [],
 };
 
-// DOM 元素
 const elements = {
     chatMessages: document.getElementById('chat-messages'),
     userInput: document.getElementById('user-input'),
     sendBtn: document.getElementById('send-btn'),
     clearBtn: document.getElementById('clear-btn'),
     moduleSelect: document.getElementById('module-select'),
+
+    // 设置弹窗
+    settingsModal: document.getElementById('settings-modal'),
+    openSettingsBtn: document.getElementById('open-settings-btn'),
+    closeSettingsModal: document.getElementById('close-settings-modal'),
+    cancelSettingsBtn: document.getElementById('cancel-settings-btn'),
     providerSelect: document.getElementById('provider-select'),
     apiKeyInput: document.getElementById('api-key-input'),
     apiBaseInput: document.getElementById('api-base-input'),
@@ -34,10 +37,14 @@ const elements = {
     toggleKeyBtn: document.getElementById('toggle-key-btn'),
     saveSettingsBtn: document.getElementById('save-settings-btn'),
     settingsMsg: document.getElementById('settings-msg'),
+    currentModelBadge: document.getElementById('current-model-badge'),
+
+    // 状态 + 头部
     statusIndicator: document.getElementById('status-indicator'),
     statusText: document.getElementById('status-text'),
     headerModel: document.getElementById('header-model'),
     knowledgeCount: document.getElementById('knowledge-count'),
+
     sidebar: document.getElementById('sidebar'),
     toggleSidebarBtn: document.getElementById('toggle-sidebar'),
     welcomeScreen: document.getElementById('welcome-screen'),
@@ -47,30 +54,30 @@ const elements = {
     closeSourcePanel: document.getElementById('close-source-panel'),
 };
 
-// 模型名称和默认配置
 const PROVIDER_NAMES = { mimo: 'MiMo (小米)', deepseek: 'DeepSeek', openai: 'OpenAI' };
+const PROVIDER_ICONS = { mimo: '🚀', deepseek: '🔍', openai: '🤖' };
 const PROVIDER_DEFAULTS = {
-    mimo:    { base: 'https://api.xiaomimimo.com/v1',   model: 'mimo-v2.5-pro' },
-    deepseek:{ base: 'https://api.deepseek.com/v1',      model: 'deepseek-chat' },
-    openai:  { base: 'https://api.openai.com/v1',        model: 'gpt-4o-mini' },
+    mimo:     { base: 'https://api.xiaomimimo.com/v1',   model: 'mimo-v2.5-pro' },
+    deepseek: { base: 'https://api.deepseek.com/v1',      model: 'deepseek-chat' },
+    openai:   { base: 'https://api.openai.com/v1',        model: 'gpt-4o-mini' },
 };
 
 // ============================================
 // 初始化
 // ============================================
 async function init() {
-    loadSettings();        // 从 localStorage 恢复
+    loadSettings();
     await checkHealth();
     await loadModules();
     await loadProviders();
     await loadKnowledgeStats();
     bindEvents();
+    syncAllUI();
     autoResizeTextarea();
-    syncProviderDefaults(); // 根据当前 provider 显示默认地址/模型
 }
 
 // ============================================
-// 设置持久化 (localStorage)
+// localStorage 持久化
 // ============================================
 const SETTINGS_KEY = 'erp_ai_settings';
 
@@ -95,37 +102,42 @@ function saveSettingsToStorage() {
     }));
 }
 
-function syncUIToSettings() {
-    // 把 state 的值填到输入框
+// ============================================
+// UI 同步
+// ============================================
+function syncAllUI() {
+    syncSettingsForm();
+    syncStatusBar();
+    syncHeaderModel();
+    syncModelBadge();
+}
+
+function syncSettingsForm() {
     elements.providerSelect.value = state.currentProvider;
     elements.apiKeyInput.value = state.apiKey;
     elements.apiBaseInput.value = state.apiBase || (PROVIDER_DEFAULTS[state.currentProvider]?.base || '');
     elements.modelInput.value = state.model || (PROVIDER_DEFAULTS[state.currentProvider]?.model || '');
-    updateHeaderModel();
 }
 
-function syncSettingsFromUI() {
-    state.currentProvider = elements.providerSelect.value;
-    state.apiKey = elements.apiKeyInput.value.trim();
-    state.apiBase = elements.apiBaseInput.value.trim();
-    state.model = elements.modelInput.value.trim();
-}
-
-function syncProviderDefaults() {
-    // 切换 provider 时自动填入该 provider 的默认 base/model（如果用户没手动填过）
-    const defs = PROVIDER_DEFAULTS[state.currentProvider];
-    if (defs && !elements.apiBaseInput.value.trim()) {
-        elements.apiBaseInput.value = defs.base;
-    }
-    if (defs && !elements.modelInput.value.trim()) {
-        elements.modelInput.value = defs.model;
+function syncStatusBar() {
+    // 状态栏显示当前用户配置的模型，而非服务器默认
+    const icon = PROVIDER_ICONS[state.currentProvider] || '';
+    const name = PROVIDER_NAMES[state.currentProvider] || state.currentProvider;
+    const online = elements.statusIndicator.classList.contains('online');
+    if (online) {
+        elements.statusText.textContent = `在线 | ${icon} ${name}`;
     }
 }
 
-function showSettingsMsg(text, ok = true) {
-    elements.settingsMsg.textContent = text;
-    elements.settingsMsg.className = 'settings-msg ' + (ok ? 'ok' : 'err');
-    setTimeout(() => { elements.settingsMsg.textContent = ''; }, 3000);
+function syncHeaderModel() {
+    const name = PROVIDER_NAMES[state.currentProvider] || state.currentProvider;
+    elements.headerModel.textContent = `— ${name} | RAG 知识问答`;
+}
+
+function syncModelBadge() {
+    const icon = PROVIDER_ICONS[state.currentProvider] || '';
+    const shortName = { mimo: 'MiMo', deepseek: 'DeepSeek', openai: 'OpenAI' }[state.currentProvider] || state.currentProvider;
+    elements.currentModelBadge.textContent = `${icon} ${shortName}`;
 }
 
 // ============================================
@@ -136,10 +148,8 @@ async function checkHealth() {
         const res = await fetch(`${API_BASE}/health`);
         const data = await res.json();
         elements.statusIndicator.className = 'status-dot online';
-        elements.statusText.textContent = `在线 | ${PROVIDER_NAMES[data.llm_provider] || data.llm_provider} / ${data.llm_model}`;
-        if (!state.currentProvider) state.currentProvider = data.llm_provider || 'mimo';
         state.conversationId = generateUUID();
-        syncUIToSettings();
+        syncStatusBar();
         return true;
     } catch (e) {
         elements.statusIndicator.className = 'status-dot offline';
@@ -183,24 +193,45 @@ async function loadKnowledgeStats() {
 }
 
 // ============================================
+// 弹窗控制
+// ============================================
+function openSettingsModal() {
+    syncSettingsForm();
+    elements.settingsModal.style.display = 'flex';
+    elements.settingsMsg.textContent = '';
+}
+
+function closeSettingsModal() {
+    elements.settingsModal.style.display = 'none';
+}
+
+// ============================================
 // 事件绑定
 // ============================================
 function bindEvents() {
-    elements.sendBtn.addEventListener('click', sendMessage);
-    elements.clearBtn.addEventListener('click', clearChat);
-    elements.userInput.addEventListener('keydown', handleInputKeydown);
-    elements.userInput.addEventListener('input', autoResizeTextarea);
-
-    elements.moduleSelect.addEventListener('change', (e) => {
-        state.currentModule = e.target.value;
+    // 弹窗
+    elements.openSettingsBtn.addEventListener('click', openSettingsModal);
+    elements.closeSettingsModal.addEventListener('click', closeSettingsModal);
+    elements.cancelSettingsBtn.addEventListener('click', closeSettingsModal);
+    elements.settingsModal.addEventListener('click', (e) => {
+        if (e.target === elements.settingsModal) closeSettingsModal();
     });
 
-    // 切换 provider 时自动填入默认值
+    // 切换 provider 自动填默认值
     elements.providerSelect.addEventListener('change', () => {
-        state.currentProvider = elements.providerSelect.value;
-        syncProviderDefaults();
-        updateHeaderModel();
+        const p = elements.providerSelect.value;
+        const defs = PROVIDER_DEFAULTS[p];
+        if (defs && !elements.apiBaseInput.dataset.userEdited) {
+            elements.apiBaseInput.value = defs.base;
+        }
+        if (defs && !elements.modelInput.dataset.userEdited) {
+            elements.modelInput.value = defs.model;
+        }
     });
+
+    // 标记用户手动编辑
+    elements.apiBaseInput.addEventListener('input', () => { elements.apiBaseInput.dataset.userEdited = '1'; });
+    elements.modelInput.addEventListener('input', () => { elements.modelInput.dataset.userEdited = '1'; });
 
     // 显示/隐藏 Key
     elements.toggleKeyBtn.addEventListener('click', () => {
@@ -213,24 +244,36 @@ function bindEvents() {
     // 保存设置
     elements.saveSettingsBtn.addEventListener('click', handleSaveSettings);
 
+    // 聊天
+    elements.sendBtn.addEventListener('click', sendMessage);
+    elements.clearBtn.addEventListener('click', clearChat);
+    elements.userInput.addEventListener('keydown', handleInputKeydown);
+    elements.userInput.addEventListener('input', autoResizeTextarea);
+    elements.moduleSelect.addEventListener('change', (e) => { state.currentModule = e.target.value; });
     elements.toggleSidebarBtn.addEventListener('click', toggleSidebar);
-    elements.closeSourcePanel.addEventListener('click', () => {
-        elements.sourcePanel.style.display = 'none';
-    });
+    elements.closeSourcePanel.addEventListener('click', () => { elements.sourcePanel.style.display = 'none'; });
 
     document.querySelectorAll('.quick-question').forEach(btn => {
-        btn.addEventListener('click', () => {
-            sendQuickQuestion(btn.textContent.trim());
-        });
+        btn.addEventListener('click', () => { sendQuickQuestion(btn.textContent.trim()); });
     });
 }
 
 function handleSaveSettings() {
-    syncSettingsFromUI();
+    state.currentProvider = elements.providerSelect.value;
+    state.apiKey = elements.apiKeyInput.value.trim();
+    state.apiBase = elements.apiBaseInput.value.trim();
+    state.model = elements.modelInput.value.trim();
+
+    if (!state.apiKey) {
+        elements.settingsMsg.textContent = '⚠️ 请输入 API Key';
+        elements.settingsMsg.className = 'settings-msg err';
+        return;
+    }
+
     saveSettingsToStorage();
-    updateHeaderModel();
+    syncAllUI();
     clearChat();
-    showSettingsMsg('✅ 设置已保存！');
+    closeSettingsModal();
 }
 
 function handleInputKeydown(e) {
@@ -241,23 +284,16 @@ function handleInputKeydown(e) {
 }
 
 // ============================================
-// UI 更新
-// ============================================
-function updateHeaderModel() {
-    const name = PROVIDER_NAMES[state.currentProvider] || state.currentProvider;
-    elements.headerModel.textContent = `— ${name} | RAG 知识问答`;
-}
-
-// ============================================
 // 消息发送
 // ============================================
 async function sendMessage() {
     const query = elements.userInput.value.trim();
     if (!query || state.isStreaming) return;
 
-    // 如果没有保存过 Key，提示
     if (!state.apiKey) {
-        showSettingsMsg('⚠️ 请先在左侧设置 API Key', false);
+        openSettingsModal();
+        elements.settingsMsg.textContent = '⚠️ 请先配置 API Key';
+        elements.settingsMsg.className = 'settings-msg err';
         return;
     }
 
@@ -271,27 +307,22 @@ async function sendMessage() {
     showTypingIndicator();
 
     try {
-        const history = state.messages.slice(0, -1).map(m => ({
-            role: m.role,
-            content: m.content,
-        }));
-
-        const requestBody = {
-            query: query,
-            conversation_id: state.conversationId,
-            history: history,
-            module: state.currentModule !== 'general' ? state.currentModule : null,
-            provider: state.currentProvider,
-            api_key: state.apiKey || undefined,
-            api_base: state.apiBase || undefined,
-            model: state.model || undefined,
-            stream: false,
-        };
+        const history = state.messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }));
 
         const res = await fetch(`${API_BASE}/chat`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(requestBody),
+            body: JSON.stringify({
+                query,
+                conversation_id: state.conversationId,
+                history,
+                module: state.currentModule !== 'general' ? state.currentModule : null,
+                provider: state.currentProvider,
+                api_key: state.apiKey || undefined,
+                api_base: state.apiBase || undefined,
+                model: state.model || undefined,
+                stream: false,
+            }),
         });
 
         if (!res.ok) {
@@ -301,14 +332,12 @@ async function sendMessage() {
 
         const data = await res.json();
         hideTypingIndicator();
-
-        const metadata = {
+        addMessage('assistant', data.answer, {
             model: data.model_used,
             tokens: data.token_usage?.total_tokens || 0,
             time: data.response_time_ms,
             sources: data.sources || [],
-        };
-        addMessage('assistant', data.answer, metadata);
+        });
 
     } catch (error) {
         hideTypingIndicator();
@@ -330,8 +359,7 @@ function sendQuickQuestion(question) {
 // 消息渲染
 // ============================================
 function addMessage(role, content, metadata = null) {
-    const message = { role, content, metadata, timestamp: new Date() };
-    state.messages.push(message);
+    state.messages.push({ role, content, metadata, timestamp: new Date() });
 
     const msgEl = document.createElement('div');
     msgEl.className = `message ${role}`;
@@ -354,14 +382,13 @@ function addMessage(role, content, metadata = null) {
         metaEl.innerHTML = `
             <span>模型: ${escapeHtml(metadata.model || 'N/A')}</span>
             <span>耗时: ${Math.round(metadata.time || 0)}ms</span>
-            <span>Token: ${metadata.tokens || 0}</span>
-        `;
+            <span>Token: ${metadata.tokens || 0}</span>`;
         if (metadata.sources && metadata.sources.length > 0) {
-            const sourceBtn = document.createElement('button');
-            sourceBtn.className = 'source-btn';
-            sourceBtn.textContent = `📚 参考来源 (${metadata.sources.length})`;
-            sourceBtn.onclick = () => showSources(metadata.sources);
-            metaEl.appendChild(sourceBtn);
+            const btn = document.createElement('button');
+            btn.className = 'source-btn';
+            btn.textContent = `📚 参考来源 (${metadata.sources.length})`;
+            btn.onclick = () => showSources(metadata.sources);
+            metaEl.appendChild(btn);
         }
         contentEl.appendChild(metaEl);
     }
