@@ -322,7 +322,7 @@ class AgentService:
         tools = [t for t in (ALL_TOOLS if self.db_configured else [RAG_TOOL])
                  if t["function"]["name"] in ("execute_sql_query", "export_csv", "search_knowledge_base")]
         total_usage = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
-        max_iterations = 2  # Strict: 1 query + 1 response max
+        max_iterations = 3  # Allow 1 retry if SQL fails
 
         for iteration in range(max_iterations):
             response = self.llm.client.chat.completions.create(
@@ -333,6 +333,77 @@ class AgentService:
                 temperature=0.3,
                 max_tokens=2048,
             )
+
+            choice = response.choices[0]
+            if response.usage:
+                for k in total_usage:
+                    total_usage[k] += getattr(response.usage, k, 0) or 0
+
+            # LLM responded directly
+            if choice.finish_reason == "stop" and choice.message.content:
+                return ChatResponse(
+                    answer=choice.message.content,
+                    conversation_id=conversation_id or "default",
+                    sources=[],
+                    model_used=self.llm.model,
+                    token_usage=total_usage,
+                    response_time_ms=round((time.time() - start_time) * 1000, 2),
+                )
+
+            # Tool calls
+            if choice.message.tool_calls:
+                first_call = choice.message.tool_calls[0]
+                func_name = first_call.function.name
+                try:
+                    func_args = json.loads(first_call.function.arguments)
+                except json.JSONDecodeError:
+                    func_args = {}
+
+                logger.info(f"Agent tool [{iteration+1}/{max_iterations}]: {func_name}")
+                tool_result = self._execute_tool(func_name, func_args)
+
+                # Check if tool failed - if so, let LLM fix and retry
+                is_error = '"error"' in tool_result[:200]
+
+                slim_msg = choice.message.model_copy()
+                slim_msg.tool_calls = [first_call]
+                messages.append(slim_msg)
+                messages.append({"role": "tool", "tool_call_id": first_call.id, "content": tool_result})
+
+                # If query failed and we have retries, let LLM try to fix
+                if is_error and iteration < max_iterations - 1:
+                    messages.append({"role": "system", "content": "The SQL failed. Fix the column names based on the error hint and retry ONCE. If it still fails, just tell the user the error."})
+                    continue
+
+                # Final response
+                final_response = self.llm.client.chat.completions.create(
+                    model=self.llm.model,
+                    messages=messages,
+                    temperature=0.3,
+                    max_tokens=1024,
+                )
+                if final_response.usage:
+                    for k in total_usage:
+                        total_usage[k] += getattr(final_response.usage, k, 0) or 0
+
+                answer = final_response.choices[0].message.content or "查询完成。"
+                return ChatResponse(
+                    answer=answer,
+                    conversation_id=conversation_id or "default",
+                    sources=[],
+                    model_used=self.llm.model,
+                    token_usage=total_usage,
+                    response_time_ms=round((time.time() - start_time) * 1000, 2),
+                )
+            else:
+                return ChatResponse(
+                    answer="抱歉，无法处理此请求，请换个方式提问。",
+                    conversation_id=conversation_id or "default",
+                    sources=[],
+                    model_used=self.llm.model,
+                    token_usage=total_usage,
+                    response_time_ms=round((time.time() - start_time) * 1000, 2),
+                )
 
             choice = response.choices[0]
             if response.usage:
