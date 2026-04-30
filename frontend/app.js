@@ -1,590 +1,459 @@
 // ============================================
-// ERP 智能问答客服 — 前端交互逻辑
-// 支持模型设置弹窗、数据库配置弹窗、Agent 工具调用
+// ERP AI Assistant - Full Frontend Logic
+// Features: Model/DB config, Agent mode, Chart rendering, Conversation history
 // ============================================
 
 const API_BASE = '/api/v1';
 
+// State
 const state = {
     conversationId: null,
     messages: [],
     currentModule: 'general',
-    currentProvider: 'mimo',
-    apiKey: '',
-    apiBase: '',
-    model: '',
-    // 数据库配置
-    dbConfig: null,
-    dbConnected: false,
-    // Agent 模式
-    agentMode: true,
-    isStreaming: false,
-    providers: [],
-    modules: [],
+    currentProvider: 'mimo', apiKey: '', apiBase: '', model: '',
+    dbConfig: null, dbConnected: false, agentMode: true,
+    isStreaming: false, providers: [], modules: [],
+    conversationTitle: '新对话',
 };
 
-const elements = {
-    chatMessages: document.getElementById('chat-messages'),
-    userInput: document.getElementById('user-input'),
-    sendBtn: document.getElementById('send-btn'),
-    clearBtn: document.getElementById('clear-btn'),
-    moduleSelect: document.getElementById('module-select'),
-
-    // 模型设置弹窗
-    settingsModal: document.getElementById('settings-modal'),
-    openSettingsBtn: document.getElementById('open-settings-btn'),
-    closeSettingsModal: document.getElementById('close-settings-modal'),
-    cancelSettingsBtn: document.getElementById('cancel-settings-btn'),
-    providerSelect: document.getElementById('provider-select'),
-    apiKeyInput: document.getElementById('api-key-input'),
-    apiBaseInput: document.getElementById('api-base-input'),
-    modelInput: document.getElementById('model-input'),
-    toggleKeyBtn: document.getElementById('toggle-key-btn'),
-    saveSettingsBtn: document.getElementById('save-settings-btn'),
-    settingsMsg: document.getElementById('settings-msg'),
-    currentModelBadge: document.getElementById('current-model-badge'),
-
-    // 数据库弹窗
-    dbModal: document.getElementById('db-modal'),
-    openDbBtn: document.getElementById('open-db-btn'),
-    closeDbModal: document.getElementById('close-db-modal'),
-    cancelDbBtn: document.getElementById('cancel-db-btn'),
-    dbTypeSelect: document.getElementById('db-type-select'),
-    dbHostInput: document.getElementById('db-host-input'),
-    dbPortInput: document.getElementById('db-port-input'),
-    dbNameInput: document.getElementById('db-name-input'),
-    dbUserInput: document.getElementById('db-user-input'),
-    dbPassInput: document.getElementById('db-pass-input'),
-    dbPathInput: document.getElementById('db-path-input'),
-    dbServerFields: document.getElementById('db-server-fields'),
-    dbSqliteField: document.getElementById('db-sqlite-field'),
-    dbTestBtn: document.getElementById('db-test-btn'),
-    dbTestMsg: document.getElementById('db-test-msg'),
-    saveDbBtn: document.getElementById('save-db-btn'),
-    disconnectDbBtn: document.getElementById('disconnect-db-btn'),
-    dbStatusBadge: document.getElementById('db-status-badge'),
-
-    // Agent 模式
-    agentModeToggle: document.getElementById('agent-mode-toggle'),
-
-    // 状态 + 头部
-    statusIndicator: document.getElementById('status-indicator'),
-    statusText: document.getElementById('status-text'),
-    headerModel: document.getElementById('header-model'),
-    knowledgeCount: document.getElementById('knowledge-count'),
-
-    sidebar: document.getElementById('sidebar'),
-    toggleSidebarBtn: document.getElementById('toggle-sidebar'),
-    welcomeScreen: document.getElementById('welcome-screen'),
-    typingIndicator: document.getElementById('typing-indicator'),
-    sourcePanel: document.getElementById('source-panel'),
-    sourceContent: document.getElementById('source-content'),
-    closeSourcePanel: document.getElementById('close-source-panel'),
+// DOM refs
+const $ = id => document.getElementById(id);
+const els = {
+    chatMessages: $('chat-messages'), userInput: $('user-input'), sendBtn: $('send-btn'),
+    clearBtn: $('clear-btn'), moduleSelect: $('module-select'),
+    settingsModal: $('settings-modal'), openSettingsBtn: $('open-settings-btn'),
+    closeSettingsModal: $('close-settings-modal'), cancelSettingsBtn: $('cancel-settings-btn'),
+    providerSelect: $('provider-select'), apiKeyInput: $('api-key-input'), apiBaseInput: $('api-base-input'),
+    modelInput: $('model-input'), toggleKeyBtn: $('toggle-key-btn'), saveSettingsBtn: $('save-settings-btn'),
+    settingsMsg: $('settings-msg'), currentModelBadge: $('current-model-badge'),
+    dbModal: $('db-modal'), openDbBtn: $('open-db-btn'), closeDbModal: $('close-db-modal'),
+    cancelDbBtn: $('cancel-db-btn'), dbTypeSelect: $('db-type-select'), dbHostInput: $('db-host-input'),
+    dbPortInput: $('db-port-input'), dbNameInput: $('db-name-input'), dbUserInput: $('db-user-input'),
+    dbPassInput: $('db-pass-input'), dbPathInput: $('db-path-input'), dbServerFields: $('db-server-fields'),
+    dbSqliteField: $('db-sqlite-field'), dbTestBtn: $('db-test-btn'), dbTestMsg: $('db-test-msg'),
+    saveDbBtn: $('save-db-btn'), disconnectDbBtn: $('disconnect-db-btn'), dbStatusBadge: $('db-status-badge'),
+    agentModeToggle: $('agent-mode-toggle'),
+    statusIndicator: $('status-indicator'), statusText: $('status-text'), headerModel: $('header-model'),
+    knowledgeCount: $('knowledge-count'), sidebar: $('sidebar'), toggleSidebarBtn: $('toggle-sidebar'),
+    welcomeScreen: $('welcome-screen'), typingIndicator: $('typing-indicator'),
+    sourcePanel: $('source-panel'), sourceContent: $('source-content'), closeSourcePanel: $('close-source-panel'),
+    historyList: $('history-list'),
+    chartModal: $('chart-modal'), chartContainer: $('chart-container'),
+    chartTypeSelect: $('chart-type-select'), closeChartModal: $('close-chart-modal'),
 };
 
-const PROVIDER_NAMES = { mimo: 'MiMo (小米)', deepseek: 'DeepSeek', openai: 'OpenAI' };
-const PROVIDER_ICONS = { mimo: '🚀', deepseek: '🔍', openai: '🤖' };
-const PROVIDER_DEFAULTS = {
-    mimo:     { base: 'https://api.xiaomimimo.com/v1',   model: 'mimo-v2.5-pro' },
-    deepseek: { base: 'https://api.deepseek.com/v1',      model: 'deepseek-chat' },
-    openai:   { base: 'https://api.openai.com/v1',        model: 'gpt-4o-mini' },
+const P = {
+    names: { mimo: 'MiMo (小米)', deepseek: 'DeepSeek', openai: 'OpenAI' },
+    icons: { mimo: '🚀', deepseek: '🔍', openai: '🤖' },
+    defaults: {
+        mimo: { base: 'https://api.xiaomimimo.com/v1', model: 'mimo-v2.5-pro' },
+        deepseek: { base: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+        openai: { base: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+    },
+    dbPorts: { mysql: 3306, postgresql: 5432, sqlserver: 1433, oracle: 1521, sqlite: 0 },
 };
-const DB_DEFAULT_PORTS = { mysql: 3306, postgresql: 5432, sqlserver: 1433, oracle: 1521, sqlite: 0 };
 
-// ============================================
-// 初始化
-// ============================================
+// ============================================================
+// Init
+// ============================================================
 async function init() {
-    loadAllSettings();
+    loadSettings();
     await checkHealth();
-    await loadModules();
-    await loadProviders();
-    await loadKnowledgeStats();
+    await Promise.all([loadModules(), loadProviders(), loadKnowledgeStats()]);
     checkDbStatus();
+    loadHistoryList();
     bindEvents();
     syncAllUI();
     autoResizeTextarea();
 }
 
-// ============================================
-// localStorage
-// ============================================
-function loadAllSettings() {
+// ============================================================
+// localStorage utils
+// ============================================================
+function loadSettings() {
     try {
         const s = JSON.parse(localStorage.getItem('erp_ai_settings') || '{}');
         if (s.provider) state.currentProvider = s.provider;
-        state.apiKey = s.apiKey || '';
-        state.apiBase = s.apiBase || '';
-        state.model = s.model || '';
-    } catch (e) { /* ignore */ }
-    try {
-        state.dbConfig = JSON.parse(localStorage.getItem('erp_db_config') || 'null');
-    } catch (e) { state.dbConfig = null; }
-    try {
-        const am = localStorage.getItem('erp_agent_mode');
-        state.agentMode = am !== 'false';
-    } catch (e) { /* ignore */ }
+        state.apiKey = s.apiKey || ''; state.apiBase = s.apiBase || ''; state.model = s.model || '';
+    } catch (e) { }
+    try { state.dbConfig = JSON.parse(localStorage.getItem('erp_db_config') || 'null'); } catch (e) { state.dbConfig = null; }
+    try { state.agentMode = localStorage.getItem('erp_agent_mode') !== 'false'; } catch (e) { }
 }
 
-function saveModelSettings() {
-    localStorage.setItem('erp_ai_settings', JSON.stringify({
-        provider: state.currentProvider,
-        apiKey: state.apiKey,
-        apiBase: state.apiBase,
-        model: state.model,
-    }));
-}
+function saveModel() { localStorage.setItem('erp_ai_settings', JSON.stringify({ provider: state.currentProvider, apiKey: state.apiKey, apiBase: state.apiBase, model: state.model })); }
+function saveDb() { state.dbConfig ? localStorage.setItem('erp_db_config', JSON.stringify(state.dbConfig)) : localStorage.removeItem('erp_db_config'); }
+function saveAgent() { localStorage.setItem('erp_agent_mode', String(state.agentMode)); }
+const HKEY = 'erp_conversations';
 
-function saveDbConfig() {
-    if (state.dbConfig) {
-        localStorage.setItem('erp_db_config', JSON.stringify(state.dbConfig));
+function saveHistory() {
+    if (state.messages.length === 0) return;
+    const convs = loadHistory();
+    const now = Date.now();
+    // auto-title from first user message
+    const title = state.messages.find(m => m.role === 'user')?.content?.slice(0, 30) || state.conversationTitle;
+    const existing = convs.find(c => c.id === state.conversationId);
+    if (existing) {
+        existing.messages = state.messages; existing.title = title; existing.updatedAt = now;
     } else {
-        localStorage.removeItem('erp_db_config');
+        convs.push({ id: state.conversationId, title, messages: state.messages, createdAt: now, updatedAt: now });
     }
+    // Keep max 20 conversations
+    convs.sort((a, b) => b.updatedAt - a.updatedAt);
+    localStorage.setItem(HKEY, JSON.stringify(convs.slice(0, 20)));
 }
 
-function saveAgentMode() {
-    localStorage.setItem('erp_agent_mode', String(state.agentMode));
+function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { return []; }
 }
 
-// ============================================
-// UI 同步
-// ============================================
-function syncAllUI() {
-    syncModelUI();
-    syncDbUI();
-    syncAgentToggle();
-}
-
-function syncModelUI() {
-    elements.providerSelect.value = state.currentProvider;
-    elements.apiKeyInput.value = state.apiKey;
-    elements.apiBaseInput.value = state.apiBase || (PROVIDER_DEFAULTS[state.currentProvider]?.base || '');
-    elements.modelInput.value = state.model || (PROVIDER_DEFAULTS[state.currentProvider]?.model || '');
-    const icon = PROVIDER_ICONS[state.currentProvider] || '';
-    const sn = { mimo: 'MiMo', deepseek: 'DeepSeek', openai: 'OpenAI' }[state.currentProvider] || state.currentProvider;
-    elements.currentModelBadge.textContent = `${icon} ${sn}`;
-    updateStatusBar();
-    updateHeaderModel();
-}
-
-function syncDbUI() {
-    if (state.dbConfig) {
-        elements.dbTypeSelect.value = state.dbConfig.db_type || 'mysql';
-        elements.dbHostInput.value = state.dbConfig.host || 'localhost';
-        elements.dbPortInput.value = state.dbConfig.port || DB_DEFAULT_PORTS[state.dbConfig.db_type] || 3306;
-        elements.dbNameInput.value = state.dbConfig.database || '';
-        elements.dbUserInput.value = state.dbConfig.username || '';
-        elements.dbPassInput.value = state.dbConfig.password || '';
-        elements.dbPathInput.value = state.dbConfig.sqlite_path || '';
-    }
-    toggleDbFields();
-    syncDbBadge();
-}
-
-function syncDbBadge() {
-    if (state.dbConnected) {
-        const nameMap = { mysql: '🐬 MySQL', postgresql: '🐘 PG', sqlserver: '🪟 MSSQL', oracle: '🔴 Oracle', sqlite: '📦 SQLite' };
-        elements.dbStatusBadge.textContent = `🟢 ${nameMap[state.dbConfig?.db_type] || '已连接'}`;
-    } else {
-        elements.dbStatusBadge.textContent = '🔴 未连接';
-    }
-}
-
-function syncAgentToggle() {
-    elements.agentModeToggle.checked = state.agentMode;
-}
-
-function updateStatusBar() {
-    const icon = PROVIDER_ICONS[state.currentProvider] || '';
-    const name = PROVIDER_NAMES[state.currentProvider] || state.currentProvider;
-    if (elements.statusIndicator.classList.contains('online')) {
-        elements.statusText.textContent = `在线 | ${icon} ${name}`;
-    }
-}
-
-function updateHeaderModel() {
-    const name = PROVIDER_NAMES[state.currentProvider] || state.currentProvider;
-    elements.headerModel.textContent = `— ${name} | RAG 知识问答`;
-}
-
-// ============================================
-// API 初始化
-// ============================================
-async function checkHealth() {
-    try {
-        await fetch(`${API_BASE}/health`);
-        elements.statusIndicator.className = 'status-dot online';
-        state.conversationId = generateUUID();
-        updateStatusBar();
-    } catch (e) {
-        elements.statusIndicator.className = 'status-dot offline';
-        elements.statusText.textContent = '离线 - 请检查服务是否启动';
-    }
-}
-
-async function checkDbStatus() {
-    try {
-        const res = await fetch(`${API_BASE}/database/status`);
-        const data = await res.json();
-        state.dbConnected = data.connected;
-        if (data.connected && !state.dbConfig) {
-            state.dbConfig = { db_type: data.db_type };
-        }
-    } catch (e) {
-        state.dbConnected = false;
-    }
-    syncDbBadge();
-}
-
-async function loadModules() {
-    try {
-        const res = await fetch(`${API_BASE}/modules`);
-        const data = await res.json();
-        const sel = elements.moduleSelect;
-        sel.innerHTML = '<option value="general">🌐 全部模块</option>';
-        data.modules.forEach(m => {
-            const o = document.createElement('option');
-            o.value = m.id; o.textContent = m.name;
-            sel.appendChild(o);
-        });
-    } catch (e) { console.error(e); }
-}
-
-async function loadProviders() {
-    try {
-        const res = await fetch(`${API_BASE}/providers`);
-        state.providers = (await res.json()).providers;
-    } catch (e) { console.error(e); }
-}
-
-async function loadKnowledgeStats() {
-    try {
-        const res = await fetch(`${API_BASE}/knowledge/stats`);
-        elements.knowledgeCount.textContent = `知识库: ${(await res.json()).total_documents} 条数据`;
-    } catch (e) { elements.knowledgeCount.textContent = '知识库: 未连接'; }
-}
-
-// ============================================
-// 弹窗
-// ============================================
-function openModal(id) { document.getElementById(id).style.display = 'flex'; }
-function closeModal(id) { document.getElementById(id).style.display = 'none'; }
-
-function openSettingsModal() { syncModelUI(); elements.settingsMsg.textContent = ''; openModal('settings-modal'); }
-function openDbModal() { syncDbUI(); toggleDbFields(); elements.dbTestMsg.textContent = ''; openModal('db-modal'); }
-
-// DB 类型切换
-function toggleDbFields() {
-    const isSqlite = elements.dbTypeSelect.value === 'sqlite';
-    elements.dbServerFields.style.display = isSqlite ? 'none' : 'block';
-    elements.dbSqliteField.style.display = isSqlite ? 'block' : 'none';
-    if (!elements.dbPortInput.dataset.userEdited) {
-        elements.dbPortInput.value = DB_DEFAULT_PORTS[elements.dbTypeSelect.value] || '';
-    }
-}
-
-// ============================================
-// 事件绑定
-// ============================================
-function bindEvents() {
-    // 模型弹窗
-    elements.openSettingsBtn.addEventListener('click', openSettingsModal);
-    elements.closeSettingsModal.addEventListener('click', () => closeModal('settings-modal'));
-    elements.cancelSettingsBtn.addEventListener('click', () => closeModal('settings-modal'));
-    elements.settingsModal.addEventListener('click', e => { if (e.target === elements.settingsModal) closeModal('settings-modal'); });
-    elements.providerSelect.addEventListener('change', () => {
-        const p = elements.providerSelect.value;
-        const d = PROVIDER_DEFAULTS[p];
-        if (d && !elements.apiBaseInput.dataset.userEdited) elements.apiBaseInput.value = d.base;
-        if (d && !elements.modelInput.dataset.userEdited) elements.modelInput.value = d.model;
-    });
-    ['apiBaseInput','modelInput'].forEach(id => {
-        elements[id].addEventListener('input', () => { elements[id].dataset.userEdited = '1'; });
-    });
-    elements.toggleKeyBtn.addEventListener('click', () => {
-        const inp = elements.apiKeyInput;
-        inp.type = inp.type === 'password' ? 'text' : 'password';
-        elements.toggleKeyBtn.textContent = inp.type === 'password' ? '👁️' : '🙈';
-    });
-    elements.saveSettingsBtn.addEventListener('click', handleSaveModel);
-
-    // 数据库弹窗
-    elements.openDbBtn.addEventListener('click', openDbModal);
-    elements.closeDbModal.addEventListener('click', () => closeModal('db-modal'));
-    elements.cancelDbBtn.addEventListener('click', () => closeModal('db-modal'));
-    elements.dbModal.addEventListener('click', e => { if (e.target === elements.dbModal) closeModal('db-modal'); });
-    elements.dbTypeSelect.addEventListener('change', toggleDbFields);
-    elements.dbPortInput.addEventListener('input', () => { elements.dbPortInput.dataset.userEdited = '1'; });
-    elements.dbTestBtn.addEventListener('click', handleTestDb);
-    elements.saveDbBtn.addEventListener('click', handleSaveDb);
-    elements.disconnectDbBtn.addEventListener('click', handleDisconnectDb);
-
-    // Agent 模式
-    elements.agentModeToggle.addEventListener('change', () => {
-        state.agentMode = elements.agentModeToggle.checked;
-        saveAgentMode();
-        clearChat();
-    });
-
-    // 聊天
-    elements.sendBtn.addEventListener('click', sendMessage);
-    elements.clearBtn.addEventListener('click', clearChat);
-    elements.userInput.addEventListener('keydown', handleInputKeydown);
-    elements.userInput.addEventListener('input', autoResizeTextarea);
-    elements.moduleSelect.addEventListener('change', e => { state.currentModule = e.target.value; });
-    elements.toggleSidebarBtn.addEventListener('click', toggleSidebar);
-    elements.closeSourcePanel.addEventListener('click', () => { elements.sourcePanel.style.display = 'none'; });
-    document.querySelectorAll('.quick-question').forEach(b => {
-        b.addEventListener('click', () => { sendQuickQuestion(b.textContent.trim()); });
-    });
-}
-
-// ============================================
-// 模型设置保存
-// ============================================
-function handleSaveModel() {
-    state.currentProvider = elements.providerSelect.value;
-    state.apiKey = elements.apiKeyInput.value.trim();
-    state.apiBase = elements.apiBaseInput.value.trim();
-    state.model = elements.modelInput.value.trim();
-    if (!state.apiKey) {
-        elements.settingsMsg.textContent = '⚠️ 请输入 API Key';
-        elements.settingsMsg.className = 'settings-msg err';
+function loadHistoryList() {
+    const convs = loadHistory();
+    const list = els.historyList;
+    if (convs.length === 0) {
+        list.innerHTML = '<div class="history-empty">暂无历史记录</div>';
         return;
     }
-    saveModelSettings();
-    syncAllUI();
-    clearChat();
-    closeModal('settings-modal');
+    list.innerHTML = convs.slice(0, 10).map(c => `
+        <div class="history-item ${c.id === state.conversationId ? 'active' : ''}" data-id="${c.id}">
+            <span class="history-title">${escapeHtml(c.title) || '新对话'}</span>
+            <span class="history-time">${timeAgo(c.updatedAt)}</span>
+            <button class="history-del" data-del="${c.id}">✕</button>
+        </div>`).join('');
+    // Click to restore
+    list.querySelectorAll('.history-item').forEach(el => {
+        el.addEventListener('click', e => {
+            if (e.target.classList.contains('history-del')) return;
+            restoreConversation(el.dataset.id);
+        });
+    });
+    list.querySelectorAll('.history-del').forEach(el => {
+        el.addEventListener('click', e => {
+            e.stopPropagation();
+            deleteConversation(el.dataset.del);
+        });
+    });
 }
 
-// ============================================
-// 数据库操作
-// ============================================
+function restoreConversation(id) {
+    const convs = loadHistory();
+    const c = convs.find(x => x.id === id);
+    if (!c) return;
+    state.conversationId = c.id;
+    state.messages = c.messages;
+    state.conversationTitle = c.title;
+    renderAllMessages();
+    els.welcomeScreen.style.display = 'none';
+    loadHistoryList();
+}
+
+function deleteConversation(id) {
+    let convs = loadHistory();
+    convs = convs.filter(c => c.id !== id);
+    localStorage.setItem(HKEY, JSON.stringify(convs));
+    if (state.conversationId === id) {
+        newConversation();
+    }
+    loadHistoryList();
+}
+
+function newConversation() {
+    saveHistory();
+    state.messages = [];
+    state.conversationId = genUUID();
+    state.conversationTitle = '新对话';
+    els.chatMessages.innerHTML = '';
+    els.welcomeScreen.style.display = 'flex';
+    loadHistoryList();
+}
+
+// ============================================================
+// API
+// ============================================================
+async function checkHealth() {
+    try { await fetch(`${API_BASE}/health`); els.statusIndicator.className = 'status-dot online'; updateStatusBar(); }
+    catch (e) { els.statusIndicator.className = 'status-dot offline'; els.statusText.textContent = '离线'; }
+}
+async function checkDbStatus() {
+    try { const r = await fetch(`${API_BASE}/database/status`); const d = await r.json(); state.dbConnected = d.connected; if (d.connected && !state.dbConfig) state.dbConfig = { db_type: d.db_type }; }
+    catch (e) { state.dbConnected = false; }
+    syncDbBadge();
+}
+async function loadModules() {
+    try { const r = await fetch(`${API_BASE}/modules`); const data = await r.json(); const sel = els.moduleSelect; sel.innerHTML = '<option value="general">🌐 全部模块</option>'; data.modules.forEach(m => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.name; sel.appendChild(o); }); }
+    catch (e) { }
+}
+async function loadProviders() { try { const r = await fetch(`${API_BASE}/providers`); state.providers = (await r.json()).providers; } catch (e) { } }
+async function loadKnowledgeStats() { try { const r = await fetch(`${API_BASE}/knowledge/stats`); els.knowledgeCount.textContent = '知识库: ' + (await r.json()).total_documents + ' 条数据'; } catch (e) { els.knowledgeCount.textContent = '知识库: 未连接'; } }
+
+// ============================================================
+// UI Sync
+// ============================================================
+function syncAllUI() { syncModelUI(); syncDbUI(); els.agentModeToggle.checked = state.agentMode; }
+function syncModelUI() {
+    els.providerSelect.value = state.currentProvider;
+    els.apiKeyInput.value = state.apiKey;
+    els.apiBaseInput.value = state.apiBase || (P.defaults[state.currentProvider]?.base || '');
+    els.modelInput.value = state.model || (P.defaults[state.currentProvider]?.model || '');
+    const icon = P.icons[state.currentProvider] || '', sn = { mimo: 'MiMo', deepseek: 'DeepSeek', openai: 'OpenAI' }[state.currentProvider] || state.currentProvider;
+    els.currentModelBadge.textContent = icon + ' ' + sn;
+    updateStatusBar(); updateHeaderModel();
+}
+function syncDbUI() {
+    if (state.dbConfig) { els.dbTypeSelect.value = state.dbConfig.db_type || 'mysql'; els.dbHostInput.value = state.dbConfig.host || ''; els.dbPortInput.value = state.dbConfig.port || ''; els.dbNameInput.value = state.dbConfig.database || ''; els.dbUserInput.value = state.dbConfig.username || ''; els.dbPassInput.value = state.dbConfig.password || ''; els.dbPathInput.value = state.dbConfig.sqlite_path || ''; }
+    toggleDbFields(); syncDbBadge();
+}
+function syncDbBadge() {
+    const m = { mysql: '🐬 MySQL', postgresql: '🐘 PG', sqlserver: '🪟 MSSQL', oracle: '🔴 Oracle', sqlite: '📦 SQLite' };
+    els.dbStatusBadge.textContent = state.dbConnected ? ('🟢 ' + (m[state.dbConfig?.db_type] || '已连接')) : '🔴 未连接';
+}
+function updateStatusBar() {
+    const icon = P.icons[state.currentProvider] || '', name = P.names[state.currentProvider] || state.currentProvider;
+    els.statusText.textContent = '在线 | ' + icon + ' ' + name;
+}
+function updateHeaderModel() { els.headerModel.textContent = '— ' + (P.names[state.currentProvider] || state.currentProvider) + ' | RAG'; }
+
+// ============================================================
+// Events
+// ============================================================
+function bindEvents() {
+    // Model modal
+    els.openSettingsBtn.onclick = () => { syncModelUI(); els.settingsMsg.textContent = ''; openModal('settings-modal'); };
+    els.closeSettingsModal.onclick = () => closeModal('settings-modal');
+    els.cancelSettingsBtn.onclick = () => closeModal('settings-modal');
+    els.settingsModal.onclick = e => { if (e.target === els.settingsModal) closeModal('settings-modal'); };
+    els.providerSelect.onchange = () => { const d = P.defaults[els.providerSelect.value]; if (d && !els.apiBaseInput.dataset.edited) els.apiBaseInput.value = d.base; if (d && !els.modelInput.dataset.edited) els.modelInput.value = d.model; };
+    els.apiBaseInput.oninput = () => els.apiBaseInput.dataset.edited = '1';
+    els.modelInput.oninput = () => els.modelInput.dataset.edited = '1';
+    els.toggleKeyBtn.onclick = () => { const inp = els.apiKeyInput; inp.type = inp.type === 'password' ? 'text' : 'password'; els.toggleKeyBtn.textContent = inp.type === 'password' ? '👁️' : '🙈'; };
+    els.saveSettingsBtn.onclick = () => {
+        state.currentProvider = els.providerSelect.value; state.apiKey = els.apiKeyInput.value.trim(); state.apiBase = els.apiBaseInput.value.trim(); state.model = els.modelInput.value.trim();
+        if (!state.apiKey) { els.settingsMsg.textContent = '⚠️ 请输入 API Key'; els.settingsMsg.className = 'settings-msg err'; return; }
+        saveModel(); syncAllUI(); closeModal('settings-modal');
+    };
+
+    // DB modal
+    els.openDbBtn.onclick = () => { syncDbUI(); toggleDbFields(); els.dbTestMsg.textContent = ''; openModal('db-modal'); };
+    els.closeDbModal.onclick = () => closeModal('db-modal');
+    els.cancelDbBtn.onclick = () => closeModal('db-modal');
+    els.dbModal.onclick = e => { if (e.target === els.dbModal) closeModal('db-modal'); };
+    els.dbTypeSelect.onchange = toggleDbFields;
+    els.dbPortInput.oninput = () => els.dbPortInput.dataset.edited = '1';
+    els.dbTestBtn.onclick = handleTestDb;
+    els.saveDbBtn.onclick = handleSaveDb;
+    els.disconnectDbBtn.onclick = handleDisconnectDb;
+
+    // Agent
+    els.agentModeToggle.onchange = () => { state.agentMode = els.agentModeToggle.checked; saveAgent(); };
+
+    // Chat
+    els.sendBtn.onclick = sendMessage;
+    els.clearBtn.onclick = newConversation;
+    els.userInput.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } };
+    els.userInput.oninput = autoResizeTextarea;
+    els.moduleSelect.onchange = e => { state.currentModule = e.target.value; };
+    els.toggleSidebarBtn.onclick = () => els.sidebar.classList.toggle('collapsed');
+    els.closeSourcePanel.onclick = () => { els.sourcePanel.style.display = 'none'; };
+    document.querySelectorAll('.quick-question').forEach(b => { b.onclick = () => { els.userInput.value = b.textContent.trim(); sendMessage(); }; });
+
+    // Chart
+    els.closeChartModal.onclick = () => closeModal('chart-modal');
+    els.chartModal.onclick = e => { if (e.target === els.chartModal) closeModal('chart-modal'); };
+    els.chartTypeSelect.onchange = () => renderChart();
+}
+
+function openModal(id) { $(id).style.display = 'flex'; }
+function closeModal(id) { $(id).style.display = 'none'; }
+
+function toggleDbFields() {
+    const isSqlite = els.dbTypeSelect.value === 'sqlite';
+    els.dbServerFields.style.display = isSqlite ? 'none' : 'block';
+    els.dbSqliteField.style.display = isSqlite ? 'block' : 'none';
+    if (!els.dbPortInput.dataset.edited) els.dbPortInput.value = P.dbPorts[els.dbTypeSelect.value] || '';
+}
+
+// ============================================================
+// DB handlers
+// ============================================================
+function readDbForm() {
+    const dt = els.dbTypeSelect.value;
+    return dt === 'sqlite'
+        ? { db_type: dt, sqlite_path: els.dbPathInput.value.trim() || ':memory:', host: '', port: 0, database: '', username: '', password: '' }
+        : { db_type: dt, host: els.dbHostInput.value.trim(), port: parseInt(els.dbPortInput.value) || P.dbPorts[dt] || 3306, database: els.dbNameInput.value.trim(), username: els.dbUserInput.value.trim(), password: els.dbPassInput.value, sqlite_path: '' };
+}
 async function handleTestDb() {
-    const config = readDbForm();
-    elements.dbTestMsg.textContent = '⏳ 测试中...';
-    elements.dbTestMsg.className = 'settings-msg';
+    const cfg = readDbForm();
+    els.dbTestMsg.textContent = '⏳ 测试中...'; els.dbTestMsg.className = 'settings-msg';
     try {
-        const res = await fetch(`${API_BASE}/database/connect`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(config),
-        });
-        const data = await res.json();
-        if (res.ok) {
-            elements.dbTestMsg.textContent = `✅ 连接成功！发现 ${data.table_count} 张表`;
-            elements.dbTestMsg.className = 'settings-msg ok';
-            state.dbConfig = config;
-            state.dbConnected = true;
-            saveDbConfig();
-            syncDbBadge();
-        } else {
-            elements.dbTestMsg.textContent = `❌ ${data.detail || '连接失败'}`;
-            elements.dbTestMsg.className = 'settings-msg err';
-        }
-    } catch (e) {
-        elements.dbTestMsg.textContent = `❌ 网络错误: ${e.message}`;
-        elements.dbTestMsg.className = 'settings-msg err';
-    }
+        const r = await fetch(`${API_BASE}/database/connect`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
+        const d = await r.json();
+        els.dbTestMsg.textContent = r.ok ? ('✅ 连接成功！发现 ' + d.table_count + ' 张表') : ('❌ ' + (d.detail || '失败'));
+        els.dbTestMsg.className = 'settings-msg ' + (r.ok ? 'ok' : 'err');
+        if (r.ok) { state.dbConfig = cfg; state.dbConnected = true; saveDb(); syncDbBadge(); }
+    } catch (e) { els.dbTestMsg.textContent = '❌ ' + e.message; els.dbTestMsg.className = 'settings-msg err'; }
 }
-
 async function handleSaveDb() {
-    const config = readDbForm();
+    const cfg = readDbForm();
     try {
-        const res = await fetch(`${API_BASE}/database/connect`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config),
-        });
-        if (res.ok) {
-            state.dbConfig = config;
-            state.dbConnected = true;
-            saveDbConfig();
-            syncDbBadge();
-            closeModal('db-modal');
-        } else {
-            const data = await res.json();
-            elements.dbTestMsg.textContent = `❌ ${data.detail}`;
-            elements.dbTestMsg.className = 'settings-msg err';
-        }
-    } catch (e) {
-        elements.dbTestMsg.textContent = `❌ ${e.message}`;
-        elements.dbTestMsg.className = 'settings-msg err';
-    }
+        const r = await fetch(`${API_BASE}/database/connect`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
+        if (r.ok) { state.dbConfig = cfg; state.dbConnected = true; saveDb(); syncDbBadge(); closeModal('db-modal'); }
+        else { const d = await r.json(); els.dbTestMsg.textContent = '❌ ' + (d.detail || '失败'); els.dbTestMsg.className = 'settings-msg err'; }
+    } catch (e) { els.dbTestMsg.textContent = '❌ ' + e.message; els.dbTestMsg.className = 'settings-msg err'; }
 }
-
 async function handleDisconnectDb() {
     await fetch(`${API_BASE}/database/disconnect`, { method: 'DELETE' });
-    state.dbConfig = null;
-    state.dbConnected = false;
-    saveDbConfig();
-    syncDbBadge();
-    closeModal('db-modal');
+    state.dbConfig = null; state.dbConnected = false; saveDb(); syncDbBadge(); closeModal('db-modal');
 }
 
-function readDbForm() {
-    const dt = elements.dbTypeSelect.value;
-    const config = { db_type: dt };
-    if (dt === 'sqlite') {
-        config.sqlite_path = elements.dbPathInput.value.trim() || ':memory:';
-        config.host = ''; config.port = 0; config.database = ''; config.username = ''; config.password = '';
-    } else {
-        config.host = elements.dbHostInput.value.trim() || 'localhost';
-        config.port = parseInt(elements.dbPortInput.value) || DB_DEFAULT_PORTS[dt] || 3306;
-        config.database = elements.dbNameInput.value.trim();
-        config.username = elements.dbUserInput.value.trim();
-        config.password = elements.dbPassInput.value;
-        config.sqlite_path = '';
-    }
-    return config;
-}
-
-// ============================================
-// 消息发送
-// ============================================
-function handleInputKeydown(e) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
-}
-
+// ============================================================
+// Chat
+// ============================================================
 async function sendMessage() {
-    const query = elements.userInput.value.trim();
+    const query = els.userInput.value.trim();
     if (!query || state.isStreaming) return;
-    if (!state.apiKey) { openSettingsModal(); elements.settingsMsg.textContent = '⚠️ 请先配置 API Key'; elements.settingsMsg.className = 'settings-msg err'; return; }
+    if (!state.apiKey) { openModal('settings-modal'); els.settingsMsg.textContent = '⚠️ 请先配置 API Key'; els.settingsMsg.className = 'settings-msg err'; return; }
 
-    elements.welcomeScreen.style.display = 'none';
+    els.welcomeScreen.style.display = 'none';
     addMessage('user', query);
-    elements.userInput.value = '';
-    autoResizeTextarea();
-
-    state.isStreaming = true;
-    elements.sendBtn.disabled = true;
-    showTypingIndicator();
+    els.userInput.value = ''; autoResizeTextarea();
+    state.isStreaming = true; els.sendBtn.disabled = true; showTyping();
 
     try {
         const history = state.messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }));
-
-        // 根据 Agent 模式和 DB 连接状态选择端点和请求体
         const useAgent = state.agentMode && state.dbConnected;
         const endpoint = useAgent ? `${API_BASE}/agent/chat` : `${API_BASE}/chat`;
+        const body = { query, conversation_id: state.conversationId, history, module: state.currentModule !== 'general' ? state.currentModule : null, provider: state.currentProvider, api_key: state.apiKey || undefined, api_base: state.apiBase || undefined, model: state.model || undefined, stream: false };
+        if (useAgent && state.dbConfig) { body.use_agent = true; body.db_config = state.dbConfig; }
 
-        const body = {
-            query,
-            conversation_id: state.conversationId,
-            history,
-            module: state.currentModule !== 'general' ? state.currentModule : null,
-            provider: state.currentProvider,
-            api_key: state.apiKey || undefined,
-            api_base: state.apiBase || undefined,
-            model: state.model || undefined,
-            stream: false,
-        };
-
-        if (useAgent && state.dbConfig) {
-            body.use_agent = true;
-            body.db_config = state.dbConfig;
-        }
-
-        const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(120000),  // 2分钟超时
-        });
-
-        if (!res.ok) {
-            const err = await res.json();
-            throw new Error(err.detail || '请求失败');
-        }
-
+        const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
+        if (!res.ok) { const err = await res.json(); throw new Error(err.detail || '请求失败'); }
         const data = await res.json();
-        hideTypingIndicator();
-        addMessage('assistant', data.answer, {
-            model: data.model_used,
-            tokens: data.token_usage?.total_tokens || 0,
-            time: data.response_time_ms,
-            sources: data.sources || [],
-        });
-
+        hideTyping();
+        addMessage('assistant', data.answer, { model: data.model_used, tokens: data.token_usage?.total_tokens || 0, time: data.response_time_ms, sources: data.sources || [] });
+        saveHistory(); loadHistoryList();
     } catch (error) {
-        hideTypingIndicator();
-        addMessage('assistant', `❌ ${error.message}\n\n请检查配置是否正确。`);
-        console.error('发送失败:', error);
+        hideTyping();
+        addMessage('assistant', '❌ ' + error.message + '\n\n请检查配置是否正确。');
     } finally {
-        state.isStreaming = false;
-        elements.sendBtn.disabled = false;
-        elements.userInput.focus();
+        state.isStreaming = false; els.sendBtn.disabled = false; els.userInput.focus();
     }
 }
 
-function sendQuickQuestion(q) { elements.userInput.value = q; sendMessage(); }
+// ============================================================
+// Messages
+// ============================================================
+function addMessage(role, content, meta = null) {
+    state.messages.push({ role, content, meta, timestamp: new Date() });
+    const div = document.createElement('div'); div.className = 'message ' + role;
+    div.innerHTML = `<div class="message-avatar">${role === 'user' ? '👤' : '🤖'}</div>
+        <div class="message-content">
+            <div class="message-bubble">${renderMd(content)}</div>
+            ${role === 'assistant' && meta ? `<div class="message-meta">
+                <span>模型: ${escapeHtml(meta.model || '')}</span> <span>${Math.round(meta.time || 0)}ms</span> <span>${meta.tokens || 0} Token</span>
+                ${meta.sources?.length ? `<button class="source-btn" data-sources='${escapeHtml(JSON.stringify(meta.sources))}'>📚 来源(${meta.sources.length})</button>` : ''}
+                ${hasTabularData(content) ? `<button class="chart-btn" data-content='${escapeHtml(JSON.stringify(parseTable(content)))}'>📊 图表</button>` : ''}
+            </div>` : ''}
+        </div>`;
+    els.chatMessages.appendChild(div);
 
-// ============================================
-// 消息渲染
-// ============================================
-function addMessage(role, content, metadata = null) {
-    state.messages.push({ role, content, metadata, timestamp: new Date() });
-    const msgEl = document.createElement('div'); msgEl.className = `message ${role}`;
-    const aEl = document.createElement('div'); aEl.className = 'message-avatar';
-    aEl.textContent = role === 'user' ? '👤' : '🤖';
-    const cEl = document.createElement('div'); cEl.className = 'message-content';
-    const bEl = document.createElement('div'); bEl.className = 'message-bubble';
-    bEl.innerHTML = renderSimpleMarkdown(content); cEl.appendChild(bEl);
+    // Bind events for this message
+    div.querySelector('.source-btn')?.addEventListener('click', function () { showSources(JSON.parse(this.dataset.sources)); });
+    div.querySelector('.chart-btn')?.addEventListener('click', function () { showChart(JSON.parse(this.dataset.content)); });
 
-    if (role === 'assistant' && metadata) {
-        const mEl = document.createElement('div'); mEl.className = 'message-meta';
-        mEl.innerHTML = `<span>模型: ${escapeHtml(metadata.model||'N/A')}</span> <span>耗时: ${Math.round(metadata.time||0)}ms</span> <span>Token: ${metadata.tokens||0}</span>`;
-        if (metadata.sources?.length) {
-            const sb = document.createElement('button'); sb.className = 'source-btn';
-            sb.textContent = `📚 参考来源 (${metadata.sources.length})`;
-            sb.onclick = () => showSources(metadata.sources);
-            mEl.appendChild(sb);
+    els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+}
+
+function renderAllMessages() {
+    els.chatMessages.innerHTML = '';
+    state.messages.forEach(m => addMessage(m.role, m.content, m.meta));
+}
+
+// ============================================================
+// Chart
+// ============================================================
+let _chartData = null;
+
+function hasTabularData(text) {
+    return /^\|.+\|[\s\S]*\|[-|]+\|/m.test(text) || text.includes('| ---') || text.includes('|------');
+}
+
+function parseTable(text) {
+    const lines = text.split('\n').filter(l => l.trim().startsWith('|') && !l.includes('---'));
+    if (lines.length < 2) return null;
+    const headers = lines[0].split('|').map(s => s.trim()).filter(Boolean);
+    const rows = [];
+    for (let i = 1; i < lines.length; i++) {
+        const vals = lines[i].split('|').map(s => s.trim()).filter(Boolean);
+        if (vals.length >= headers.length) {
+            const row = {};
+            headers.forEach((h, j) => { row[h] = isNaN(vals[j]) ? vals[j] : parseFloat(vals[j]); });
+            rows.push(row);
         }
-        cEl.appendChild(mEl);
     }
-    msgEl.appendChild(aEl); msgEl.appendChild(cEl);
-    elements.chatMessages.appendChild(msgEl);
-    elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+    return rows.length > 0 ? { headers, rows } : null;
 }
 
+function showChart(data) {
+    _chartData = data;
+    openModal('chart-modal');
+    setTimeout(renderChart, 200);
+}
+
+function renderChart() {
+    if (!_chartData || !els.chartContainer) return;
+    const { headers, rows } = _chartData;
+    const type = els.chartTypeSelect.value;
+    const chart = echarts.init(els.chartContainer);
+    chart.resize();
+
+    const xCol = headers[0], yCol = headers[1] || headers[0];
+    const xData = rows.map(r => r[xCol]), yData = rows.map(r => r[yCol]);
+
+    const option = {
+        tooltip: { trigger: type === 'pie' ? 'item' : 'axis' },
+        xAxis: type === 'pie' ? undefined : { type: 'category', data: xData, axisLabel: { rotate: xData.length > 6 ? 45 : 0 } },
+        yAxis: type === 'pie' ? undefined : { type: 'value' },
+        series: [{
+            type, data: type === 'pie' ? rows.map(r => ({ name: r[xCol], value: r[yCol] })) : yData,
+            label: type === 'pie' ? { formatter: '{b}: {c}' } : { show: true, position: 'top' },
+        }],
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', () => chart.resize());
+}
+
+// ============================================================
+// Sources
+// ============================================================
 function showSources(sources) {
-    let h = '<h4>📚 参考知识来源</h4>';
-    sources.forEach((s, i) => {
-        h += `<div class="source-item"><div class="source-header"><span class="source-label">#${i+1}</span><span class="source-name">${escapeHtml(s.source)}</span><span class="source-score">相关度: ${(s.score*100).toFixed(1)}%</span></div><div class="source-text">${escapeHtml(s.content)}</div></div>`;
-    });
-    elements.sourceContent.innerHTML = h; elements.sourcePanel.style.display = 'flex';
+    els.sourceContent.innerHTML = '<h4>📚 参考知识来源</h4>' + sources.map((s, i) => `<div class="source-item"><div class="source-header"><span class="source-label">#${i + 1}</span><span class="source-name">${escapeHtml(s.source)}</span><span class="source-score">相关度: ${(s.score * 100).toFixed(1)}%</span></div><div class="source-text">${escapeHtml(s.content)}</div></div>`).join('');
+    els.sourcePanel.style.display = 'flex';
 }
 
-function showTypingIndicator() { elements.typingIndicator.style.display = 'block'; elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight; }
-function hideTypingIndicator() { elements.typingIndicator.style.display = 'none'; }
+// ============================================================
+// Utils
+// ============================================================
+function genUUID() { return 'conv_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9); }
+function showTyping() { els.typingIndicator.style.display = 'block'; els.chatMessages.scrollTop = els.chatMessages.scrollHeight; }
+function hideTyping() { els.typingIndicator.style.display = 'none'; }
 
-function clearChat() {
-    state.messages = []; state.conversationId = generateUUID();
-    elements.chatMessages.innerHTML = ''; elements.welcomeScreen.style.display = 'flex';
-}
-
-// ============================================
-// 工具函数
-// ============================================
-function generateUUID() { return 'conv_' + Date.now() + '_' + Math.random().toString(36).substr(2,9); }
-
-function renderSimpleMarkdown(text) {
+function renderMd(text) {
     if (!text) return '';
     let h = escapeHtml(text);
     h = h.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
     h = h.replace(/`([^`]+)`/g, '<code>$1</code>');
     h = h.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-    h = h.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
     h = h.replace(/\n/g, '<br>');
     return h;
 }
 
 function escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
+function autoResizeTextarea() { const ta = els.userInput; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
 
-function autoResizeTextarea() {
-    const ta = elements.userInput; ta.style.height = 'auto';
-    ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+function timeAgo(ts) {
+    const diff = Date.now() - ts, mins = Math.floor(diff / 60000);
+    if (mins < 1) return '刚刚'; if (mins < 60) return mins + '分钟前';
+    const hrs = Math.floor(mins / 60); if (hrs < 24) return hrs + '小时前';
+    return Math.floor(hrs / 24) + '天前';
 }
-
-function toggleSidebar() { elements.sidebar.classList.toggle('collapsed'); }
 
 document.addEventListener('DOMContentLoaded', init);
